@@ -61,14 +61,21 @@ flutter drive --driver=test_driver/integration_test.dart --target=integration_te
 
 Both need the local database running. The second also needs the demo data. Run one device at a time: a simulator, an emulator and Docker together will max out a laptop.
 
-## Put it online
+## The online version
 
-1. Create a Supabase project, then `supabase link --project-ref <ref>` and `supabase db push`.
-2. In the dashboard under Authentication, keep sign-ups on, turn **Confirm email off**, and set the minimum password length to 8. The join code already proves who someone is.
-3. Edit the name and email in `supabase/first_admin.sql` and run it once in the SQL editor. It prints the first admin's join code.
-4. Create `env/prod.json` with the project's `SUPABASE_URL` and publishable key as `SUPABASE_KEY`. Never put the secret key in the app.
-5. Android: create a signing key and replace the debug signing in `android/app/build.gradle.kts`, then `flutter build apk --release --dart-define-from-file=env/prod.json`.
-6. iPhone: needs a paid Apple Developer account. Set the team in Xcode, then `flutter build ipa --dart-define-from-file=env/prod.json` and share through TestFlight.
+It runs on the Supabase project `aaruush-crew` (Mumbai, free plan).
+
+- **Database changes**: add a file in `supabase/migrations`, then `supabase db push`. Never edit a migration that has already been pushed.
+- **Login settings**: edit `supabase/config.toml`, then `supabase config push`. Say yes to auth and no to storage. Email confirmation must stay off, because the join code already proves who someone is.
+- **First admin**: `python3 supabase/first_admin.py you@example.com "Your Name"` prints a join code.
+- **Free plan limits**: 200 people connected at once, and it pauses after about a week of little use. Resume it from the dashboard.
+
+`env/prod.json` holds the online `SUPABASE_URL` and publishable `SUPABASE_KEY`. It is not in git. Never put the secret key in the app.
+
+### Release builds
+
+- **Android**: `flutter build apk --release --target-platform android-arm64 --dart-define-from-file=env/prod.json`. The signing key is in `~/.aaruush-crew-release`, with a copy of its passwords in `android/key.properties`. **Back that folder up**: without it, nobody can update the app they already have. Raise `version` in `pubspec.yaml` for each release.
+- **iPhone**: needs a paid Apple Developer account. Set the team in Xcode, then `flutter build ipa --dart-define-from-file=env/prod.json` and share it through TestFlight.
 
 ## Not built yet
 
