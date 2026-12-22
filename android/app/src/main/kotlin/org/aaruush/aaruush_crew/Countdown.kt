@@ -1,5 +1,7 @@
 package org.aaruush.aaruush_crew
 
+import android.app.ActivityManager
+import android.app.ActivityManager.RunningAppProcessInfo
 import android.app.AlarmManager
 import android.app.Notification
 import android.app.NotificationManager
@@ -61,6 +63,8 @@ object Crew {
     private fun prefs(c: Context) = c.getSharedPreferences("crew", Context.MODE_PRIVATE)
     private fun state(c: Context) = prefs(c).getString("state", null)?.let(::JSONObject)
     private fun shade(c: Context) = NotificationManagerCompat.from(c)
+    /** The app is open in front of the person, or just about to be, so it shows things itself. */
+    private fun onScreen() = RunningAppProcessInfo().also(ActivityManager::getMyMemoryState).importance == RunningAppProcessInfo.IMPORTANCE_FOREGROUND
     private fun hidden(c: Context): Set<String> = prefs(c).getStringSet("hidden", null) ?: emptySet()
 
     // ───────── from the app ─────────
@@ -124,7 +128,7 @@ object Crew {
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
-            .setSilent(MainActivity.visible) // already looking at it
+            .setSilent(onScreen()) // already looking at it
             .setRequestPromotedOngoing(true) // the status bar chip, where the phone has one
             .setWhen(m.starts).setShowWhen(true)
             .setUsesChronometer(true).setChronometerCountDown(!started)
@@ -175,9 +179,12 @@ object Crew {
         }
         // The server no longer knows this phone: the password was changed, or the account is gone.
         if (answer == "null") { clear(c); return true }
-        val r = try { JSONObject(answer) } catch (_: JSONException) { return false } // a Wi-Fi sign-in page, say
-        take(c, token, r)
-        return true
+        return try {
+            take(c, token, JSONObject(answer))
+            true
+        } catch (_: JSONException) {
+            false // a Wi-Fi sign-in page, say
+        }
     }
 
     @Synchronized private fun take(c: Context, token: String, r: JSONObject) {
@@ -186,7 +193,7 @@ object Crew {
         val since = s.getLong("lastNote")
         s.put("meetings", r.getJSONArray("meetings")).put("lastNote", maxOf(since, r.getLong("last")))
         prefs(c).edit().putString("state", s.toString()).apply()
-        if (!MainActivity.visible) news(c, r.getJSONArray("notes"), since)
+        if (!onScreen()) news(c, r.getJSONArray("notes"), since)
         plan(c)
     }
 

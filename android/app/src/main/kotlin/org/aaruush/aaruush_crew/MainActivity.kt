@@ -15,11 +15,6 @@ import kotlin.concurrent.thread
 
 /** The app's window, and the phone's half of lib/phone.dart. */
 class MainActivity : FlutterActivity() {
-    companion object {
-        /** On screen right now, so the app shows news itself. */
-        @Volatile var visible = false
-    }
-
     private var phone: MethodChannel? = null
     private var asking: MethodChannel.Result? = null
     private var launchedBy: Map<String, String>? = null
@@ -38,9 +33,6 @@ class MainActivity : FlutterActivity() {
         super.onNewIntent(intent)
         Crew.target(intent)?.let { phone?.invokeMethod("tapped", it) }
     }
-
-    override fun onStart() { super.onStart(); visible = true }
-    override fun onStop() { visible = false; super.onStop() }
 
     private fun handle(call: MethodCall, result: MethodChannel.Result) {
         when (call.method) {
