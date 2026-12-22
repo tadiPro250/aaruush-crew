@@ -12,6 +12,7 @@ import android.content.BroadcastReceiver
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.content.res.Configuration
 import android.net.Uri
 import android.os.Build
 import android.text.format.DateFormat
@@ -112,13 +113,13 @@ object Crew {
     private fun show(c: Context, m: Meeting, lead: Long, now: Long) {
         val started = now >= m.starts
         val time = DateFormat.getTimeFormat(c).format(Date(m.starts))
-        val text = listOfNotNull(
-            (if (started) "Started at $time" else time) + if (m.where.isBlank()) "" else ", ${m.where}",
-            m.bring.takeIf { it.isNotEmpty() }?.joinToString(prefix = "Bring: "),
-        ).joinToString("\n")
+        val whereAndWhen = (if (started) "Started at $time" else time) + if (m.where.isBlank()) "" else ", ${m.where}"
+        // Android gives the main text two lines, so it goes to what to bring, and time and place move up beside the title.
+        val bring = m.bring.isNotEmpty()
+        val text = if (bring) m.bring.joinToString(prefix = "Bring: ") else whereAndWhen
         val hide = broadcast(c, HIDE, m.key)
         val b = builder(c, COUNTDOWN, m.title, text, "meeting", m.id)
-            .setSubText(m.team)
+            .setSubText(if (bring) whereAndWhen else m.team)
             .setCategory(NotificationCompat.CATEGORY_EVENT)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setOngoing(true)
@@ -139,7 +140,9 @@ object Crew {
         val total = (lead / 1000).toInt()
         val done = ((now - m.starts + lead) / 1000).toInt().coerceIn(0, total)
         if (Build.VERSION.SDK_INT >= 36) {
-            val shades = when (lead / MINUTE) { 60L -> SKY; 10L -> listOf(SKY[1], SKY[3]); else -> SKY.drop(1) }
+            val dark = c.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
+            val sky = if (dark) SKY else SKY_ON_LIGHT
+            val shades = when (lead / MINUTE) { 60L -> sky; 10L -> listOf(sky[1], sky[3]); else -> sky.drop(1) }
             b.setStyle(ProgressStyle()
                 .setProgressSegments(shades.map { ProgressStyle.Segment(total / shades.size).setColor(it) })
                 .setProgress(done)
@@ -202,6 +205,7 @@ object Crew {
 
     // ───────── plumbing ─────────
     private val SKY = listOf(0xFFB3360E, 0xFFF26722, 0xFFFF9A1F, 0xFFFFC21A).map { it.toInt() }
+    private val SKY_ON_LIGHT = listOf(0xFF6B1A07, 0xFF9C2E0C, 0xFFC4420F, 0xFFE85A14).map { it.toInt() } // Android turns yellow to olive here
 
     private fun builder(c: Context, channel: String, title: String, text: String, kind: String, ref: String): NotificationCompat.Builder {
         shade(c).createNotificationChannelsCompat(listOf(
