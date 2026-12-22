@@ -33,7 +33,10 @@ for u in (member, volunteer):
     organiser.rpc("add_person", p_email=u.email, p_name="", p_team=crew, p_role="volunteer")
 
 head.post("meetings", team_id=EMB, title="Track build review", online=False, place="Mini Hall 2", starts_at=at(1, 17), ends_at=at(1, 18),
-          agenda=["Finalise the arena size", "Motor driver spares", "Who stays back on Friday"])
+          agenda=["Finalise the arena size", "Motor driver spares", "Who stays back on Friday"], prerequisites=["Arena drawing", "Multimeter"])
+soon = lambda minutes: (datetime.now(IST) + timedelta(minutes=minutes)).isoformat()
+head.post("meetings", team_id=EMB, title="Sensor board check", online=True, place="https://meet.google.com/", starts_at=soon(42), ends_at=soon(102),
+          agenda=["Boards that failed", "Order more connectors"], prerequisites=["Laptop with the latest firmware", "Your sensor board", "Multimeter"])
 organiser.post("meetings", team_id=ENV, title="Envision weekly sync", online=True, place="https://meet.google.com/", starts_at=at(2, 20), ends_at=at(2, 20, 45),
                agenda=["Division updates", "Website freeze date"])
 head.rpc("create_task", p_team=EMB, p_title="Solder six sensor boards", p_details="Use the new layout. Test each one before handing over.", p_due=at(2, 18), p_assignees=[volunteer.id, member.id])

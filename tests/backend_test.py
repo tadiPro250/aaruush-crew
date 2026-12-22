@@ -1,4 +1,4 @@
-"""End-to-end rules check against the local stack: python3 tests/backend_test.py"""
+"""End-to-end rules check against the local stack: supabase db reset && python3 tests/backend_test.py"""
 import time
 from datetime import datetime, timedelta, timezone
 from api import ApiError, User, call, first_admin, sql
@@ -81,6 +81,50 @@ denied("RSVP to a hidden meeting", lambda: webvol.post("rsvps", meeting_id=m["id
 ok(any(n["kind"] == "meeting" for n in vol.get("notifications")), "meeting notifies members")
 ok(webvol.get("notifications") == [], "and nobody else")
 
+ok(vol.get("meetings?select=*,rsvps(profile_id,going,profiles(name))&order=starts_at.asc")[0]["rsvps"][0]["profiles"]["name"] == "Vol", "the app's own meeting query")
+
+# what to bring
+night = head.post("meetings", team_id=APP, title="Build night", online=True, place="meet.example.com/abc", starts_at=at(30), ends_at=at(31), prerequisites=["Laptop", "Hex keys"])["id"]
+about = lambda u: u.get(f"notifications?ref_id=eq.{night}&order=id.desc")
+ok(about(vol)[0]["body"].endswith(", online. Bring: Laptop, Hex keys") and not about(vol)[0]["read"], f"notification says what to bring: {about(vol)[0]}")
+ok([(n["title"], n["read"]) for n in about(head)] == [("New meeting: Build night", True)], "the meeting you add is in your own list, already read")
+head.patch(f"meetings?id=eq.{night}", prerequisites=["Laptop"])
+ok(about(vol)[0]["title"] == "What to bring changed: Build night" and len(about(head)) == 1, "a new list of things to bring is news")
+denied("volunteer changes what to bring", lambda: vol.patch(f"meetings?id=eq.{night}", prerequisites=[]))
+tick = lambda u, **row: call("POST", "/rest/v1/meeting_prep", {"meeting_id": night, "item": "Laptop", **row}, u.token, "resolution=ignore-duplicates,return=minimal")
+tick(vol); tick(vol)
+ok([p["item"] for p in vol.get("meeting_prep")] == ["Laptop"], "ticking twice keeps one")
+ok(mem.get("meeting_prep") == [] and head.get("meeting_prep") == [], "what you ticked is yours alone")
+denied("ticking for someone else", lambda: tick(vol, profile_id=mem.id))
+denied("ticking on a hidden meeting", lambda: tick(webvol))
+vol.delete(f"meeting_prep?meeting_id=eq.{night}&item=eq.Laptop")
+ok(vol.get("meeting_prep") == [], "unticking")
+
+# news for a phone while the app is closed
+key, other = "ab" * 32, "cd" * 32
+news = lambda k=key, since=0: call("POST", "/rest/v1/rpc/news", {"p_token": k, "p_since": since})
+ok(news() is None, "an unknown phone gets nothing")
+denied("a weak key", lambda: vol.rpc("register_device", p_token="abc"), "Bad device key")
+denied("registering while signed out", lambda: call("POST", "/rest/v1/rpc/register_device", {"p_token": key}))
+vol.rpc("register_device", p_token=key); vol.rpc("register_device", p_token=key)
+n = news()
+ok([x["title"] for x in n["notes"]][-2:] == ["New meeting: Build night", "What to bring changed: Build night"], "unread news, oldest first")
+ok([(x["title"], x["link"], x["bring"], x["where"], x["team"]) for x in n["meetings"]] == [("Build night", "https://meet.example.com/abc", ["Laptop"], "Online", "App Development")],
+   f"meetings ahead, without the declined one: {n['meetings']}")
+ok(abs(n["meetings"][0]["starts"] / 1000 - time.time() - 30 * 3600) < 60, "start time in milliseconds")
+ok(news(since=n["last"])["notes"] == [], "nothing twice")
+vol.patch("notifications?read=eq.false", read=True)
+ok(news()["notes"] == [], "what was read in the app is not repeated")
+head.patch(f"meetings?id=eq.{night}", place="javascript:alert(1)//a.b")
+ok(news()["meetings"][0]["link"] is None, "only web links can be opened")
+webvol.rpc("register_device", p_token=other)
+ok(news(other)["meetings"] == [] and news(other)["notes"] == [], "each phone sees its own person's news")
+webvol.rpc("forget_device", p_token=key)
+ok(news() is not None, "nobody can sign out another person's phone")
+vol.rpc("forget_device", p_token=key)
+ok(news() is None, "signing out stops the news")
+denied("reading devices", lambda: vol.get("devices"))
+
 # tasks
 t = head.rpc("create_task", p_team=APP, p_title="Fix login", p_details="", p_due=at(24), p_assignees=[vol.id])
 denied("volunteer assigns", lambda: vol.rpc("create_task", p_team=APP, p_title="x", p_details="", p_due=None, p_assignees=[mem.id]))
@@ -148,12 +192,61 @@ ok(state(od) == "approved:-", "OD chain")
 denied("head resets organiser", lambda: head.rpc("issue_reset", p_target=org.id))
 denied("head resets someone also in another team", lambda: head.rpc("issue_reset", p_target=vol.id))
 c = head.rpc("issue_reset", p_target=mem.id)
+mem.rpc("register_device", p_token=key)
 reset = lambda code: call("POST", "/rest/v1/rpc/redeem_reset", {"p_email": mem.email, "p_code": code, "p_password": "new-password-1"})
 denied("wrong reset code", lambda: reset("ZZZZZZZZ"))
 reset(c)
 denied("old password", lambda: User(mem.email))
 ok(User(mem.email, password="new-password-1").id == mem.id, "new password works")
 denied("reset code reuse", lambda: reset(c))
+ok(news() is None, "a new password cuts off phones signed in with the old one")
+mem = User(mem.email, password="new-password-1")
+
+# invites that can be managed
+invite = lambda by, team, role: by.rpc("add_person", p_email=mail("late"), p_name="Late", p_team=team, p_role=role)
+first, second = invite(head, APP, "member"), invite(head, APP, "volunteer")
+denied("the earlier of two codes", lambda: User(mail("late"), first))
+waiting = head.rpc("pending_invites", p_team=APP)
+ok([(w["email"], w["role"]) for w in waiting] == [(mail("late"), "volunteer")], "one invite per person and team")
+ok(mem.rpc("pending_invites", p_team=APP) == [] and robo.rpc("pending_invites", p_team=APP) == [], "only people who could have sent it see it")
+denied("member takes over an invite", lambda: mem.rpc("reissue_invite", p_id=waiting[0]["id"]))
+third = head.rpc("reissue_invite", p_id=waiting[0]["id"])
+denied("the code before a new one was made", lambda: User(mail("late"), second))
+for_web = invite(org, WEB, "head")
+late_joiner = User(mail("late"), third)
+denied("someone else's code", lambda: mem.rpc("redeem_code", p_code=for_web), "not for your email")
+late_joiner.rpc("redeem_code", p_code=for_web.lower())
+ok(seen(late_joiner)["Web Development"] == "head" and seen(late_joiner)["App Development"] == "volunteer", "a second code adds the second team")
+denied("the same code twice", lambda: late_joiner.rpc("redeem_code", p_code=for_web))
+org.rpc("add_person", p_email=mail("gone"), p_name="Gone", p_team=WEB, p_role="pc")
+ok(late_joiner.rpc("pending_invites", p_team=WEB) == [], "a head cannot touch an invite above them")
+gone = org.rpc("pending_invites", p_team=WEB)[0]["id"]
+denied("a head cancels it", lambda: late_joiner.rpc("cancel_invite", p_id=gone))
+org.rpc("cancel_invite", p_id=gone)
+ok(org.rpc("pending_invites", p_team=WEB) == [], "cancelled")
+denied("adding without a role", lambda: org.rpc("add_person", p_email=mail("x"), p_name="X", p_team=WEB, p_role=None), "below your own role")
+ok(org.rpc("add_person", p_email=mail("late"), p_name="", p_team=ENV, p_role="member") is None, "added straight away")
+ok(any(x["title"] == "You were added to Team Envision" and x["ref_id"] == ENV for x in late_joiner.get("notifications")), "and told about it")
+
+# approvers
+ok(org.rpc("office_holders") == [], "only admins see who holds an office")
+ok({(x["id"], x["office"]) for x in admin.rpc("office_holders")} >= {(admin.id, "admin"), (qh.id, "qa_head"), (fac.id, "faculty")}, "admin sees them all")
+denied("organiser removes an approver", lambda: org.rpc("remove_office", p_target=fac.id, p_office="faculty"))
+denied("removing yourself as admin", lambda: admin.rpc("remove_office", p_target=admin.id, p_office="admin"), "Another admin")
+admin.rpc("remove_office", p_target=fac.id, p_office="faculty")
+ok(fac.get("offices") == [], "office removed")
+
+# names
+mem.patch(f"profiles?id=eq.{mem.id}", name="Mem Two")
+ok(mem.get(f"profiles?id=eq.{mem.id}")[0]["name"] == "Mem Two", "fixing your own name")
+denied("renaming someone else", lambda: mem.patch(f"profiles?id=eq.{head.id}", name="X"))
+
+# nothing else can be called
+can_call = lambda who: set(sql(f"select p.proname from pg_proc p where p.pronamespace = 'public'::regnamespace and has_function_privilege('{who}', p.oid, 'execute')").split())
+ok(can_call("anon") == {"redeem_reset", "news"}, f"signed out: {can_call('anon')}")
+ok(can_call("authenticated") == set("my_role can_view_request add_person set_role remove_member issue_reset create_team create_task set_task_status mark_read my_teams "
+    "team_people apply_request decide_requests cancel_request to_approve redeem_reset news register_device forget_device pending_invites reissue_invite cancel_invite "
+    "redeem_code office_holders remove_office".split()), f"signed in: {can_call('authenticated')}")
 
 # leaving cuts access at once
 head.rpc("remove_member", p_team=APP, p_target=vol.id)
