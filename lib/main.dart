@@ -1,34 +1,42 @@
 import 'package:flutter/material.dart';
-import 'package:get/get.dart';
+import 'package:flutter/services.dart';
+import 'package:get/get.dart' show Get, Inst, Obx;
 import 'package:supabase_flutter/supabase_flutter.dart' hide Session;
 
 import 'config.dart';
+import 'phone.dart';
 import 'screens/login.dart';
+import 'screens/notes.dart';
 import 'screens/shell.dart';
 import 'session.dart';
 import 'theme.dart';
+import 'ui.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
   if (supabaseUrl.isEmpty || supabaseKey.isEmpty) {
     runApp(const MaterialApp(home: Scaffold(body: Center(child: Text('Build with --dart-define-from-file=env/local.json')))));
     return;
   }
   await Supabase.initialize(url: supabaseUrl, publishableKey: supabaseKey);
-  Get.put(Session(), permanent: true);
-  runApp(const CrewApp());
+  await Get.put(Session(), permanent: true).loadLook();
+  runApp(const CrewApp(home: Gate()));
 }
 
 class CrewApp extends StatelessWidget {
-  const CrewApp({super.key});
+  const CrewApp({super.key, required this.home});
+  final Widget home;
   @override
-  Widget build(BuildContext context) => GetMaterialApp(
+  Widget build(BuildContext context) => Obx(() => MaterialApp(
         title: 'Aaruush Crew',
+        navigatorKey: navigator,
         debugShowCheckedModeBanner: false,
         theme: appTheme(Brightness.light),
         darkTheme: appTheme(Brightness.dark),
-        home: const Gate(),
-      );
+        themeMode: session.look.value,
+        home: home,
+      ));
 }
 
 /// Shows sign-in or the app, following the auth state.
@@ -39,33 +47,49 @@ class Gate extends StatefulWidget {
 }
 
 class _GateState extends State<Gate> with WidgetsBindingObserver {
+  final auth = Supabase.instance.client.auth;
   String? user;
-  late final _sub = db.auth.onAuthStateChange.listen((_) => _sync(), onError: (_) => _sync());
+  late final _sub = auth.onAuthStateChange.listen((_) => _sync(), onError: (_) => _sync());
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    session.onNews = (n) => say(n.title, detail: n.body, icon: noteIcons[n.kind], onAction: () => openRef(n.kind, n.refId));
     _sub;
     _sync();
+    Phone.onTap(_tapped);
+  }
+
+  /// A notification was tapped. If the app is still opening, wait for its data first.
+  Future<void> _tapped(String kind, String ref) async {
+    for (var i = 0; i < 100 && user != null && !session.ready.value; i++) {
+      await Future.delayed(const Duration(milliseconds: 100));
+    }
+    if (user != null && session.ready.value) await openRef(kind, ref);
   }
 
   Future<void> _sync() async {
-    final now = db.auth.currentUser?.id;
+    final now = auth.currentUser?.id;
     if (now == user) return;
     final had = user != null;
     setState(() => user = now);
     if (had) {
-      Get.until((r) => r.isFirst);
+      navigator.currentState?.popUntil((r) => r.isFirst);
       await session.stop();
     }
-    if (now != null) await session.start();
+    if (now != null) {
+      await session.start();
+      await session.checkAccess();
+    }
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState s) {
+    if (s != AppLifecycleState.resumed || user == null) return;
     // Live updates stop while the phone sleeps, so catch up on return.
-    if (s == AppLifecycleState.resumed && user != null) session.refreshAll().catchError((_) {});
+    session.refreshAll().catchError((_) {});
+    session.checkAccess();
   }
 
   @override
@@ -76,5 +100,6 @@ class _GateState extends State<Gate> with WidgetsBindingObserver {
   }
 
   @override
-  Widget build(BuildContext context) => user == null ? const LoginScreen() : const Shell();
+  Widget build(BuildContext context) =>
+      AnimatedSwitcher(duration: context.motion(500), child: user == null ? const LoginScreen() : const Shell());
 }

@@ -1,83 +1,179 @@
-import 'package:flutter/material.dart' hide Page;
-import 'package:get/get.dart';
+import 'package:flutter/material.dart';
 
+import '../icons.dart';
 import '../models.dart';
 import '../session.dart';
+import '../theme.dart';
 import '../ui.dart';
+
+/// What to send someone along with their code.
+String inviteText(String email) =>
+    'Your Aaruush Crew join code is {code}\n\nInstall the Aaruush Crew app, tap "I have a join code", and use $email. The code works once and lasts 14 days.';
 
 class PeopleView extends StatefulWidget {
   const PeopleView(this.team, {super.key});
   final Team team;
   @override
-  State<PeopleView> createState() => _PeopleViewState();
+  State<PeopleView> createState() => PeopleViewState();
 }
 
-class _PeopleViewState extends State<PeopleView> {
-  late Future<List<Person>> people = session.people(widget.team.id);
-  void reload() => setState(() => people = session.people(widget.team.id));
+class PeopleViewState extends State<PeopleView> {
+  final _loaded = GlobalKey<LoadedState>();
+  void reload() => _loaded.currentState?.reload();
 
   void manage(Person p) {
     final t = widget.team;
-    Get.bottomSheet(
-      SafeArea(
-        child: ListView(shrinkWrap: true, padding: const EdgeInsets.symmetric(vertical: 12), children: [
-          ListTile(title: Text(p.name, style: const TextStyle(fontWeight: FontWeight.w700)), subtitle: Text(p.role.label)),
-          for (final r in t.role.grantable.where((r) => r != p.role))
-            ListTile(
-                title: Text('Make ${r.label.toLowerCase()}'),
-                onTap: () async {
-                  Get.back();
-                  await attempt(() => db.rpc('set_role', params: {'p_team': t.id, 'p_target': p.id, 'p_role': r.name}));
-                  if (mounted) reload();
-                }),
-          ListTile(
-              title: const Text('Give a password reset code'),
-              onTap: () async {
-                Get.back();
-                await attempt(refresh: false, () async {
-                  final code = await db.rpc('issue_reset', params: {'p_target': p.id}) as String;
-                  showCode('Reset code', p.name, code, 'Open the app, tap Forgot password, and enter this code. It works once and lasts one day.');
-                });
-              }),
-          ListTile(
-              title: Text('Remove from ${t.name}'),
-              onTap: () async {
-                Get.back();
-                if (await confirm('Remove ${p.name} from ${t.name}?', 'Remove')) {
-                  await attempt(() => db.rpc('remove_member', params: {'p_team': t.id, 'p_target': p.id}));
-                  if (mounted) reload();
-                }
-              }),
-        ]),
-      ),
-      backgroundColor: Theme.of(context).colorScheme.surface,
-      isScrollControlled: true,
-    );
+    actions(p.name, detail: p.role.label, [
+      for (final r in t.role.grantable.where((r) => r != p.role).toList().reversed)
+        Line('Make ${r.label.toLowerCase()}', icon: Ic.shieldCheck, onTap: () async {
+          close();
+          await attempt(() => session.setRole(t.id, p.id, r), done: '${p.name} is now ${_a(r.label.toLowerCase())}');
+          reload();
+        }),
+      Line('Give a password reset code', icon: Ic.keyRound, onTap: () async {
+        close();
+        await attempt(refresh: false, () async {
+          final code = await session.resetCode(p.id);
+          showCode(
+              title: 'Reset code for ${p.name}',
+              code: code,
+              note: 'It works once and lasts one day.',
+              message: 'Your Aaruush Crew reset code is {code}\n\nOpen the app, tap "Forgot password", and enter it with your email and a new password. It works once and lasts one day.');
+        });
+      }),
+      Line('Remove from ${t.name}', icon: Ic.userRound, color: context.tones.bad, onTap: () async {
+        close();
+        if (await confirm('Remove ${p.name}?', 'Remove', detail: 'They lose the chat, meetings and tasks of ${t.name}. Their login keeps working for their other teams.')) {
+          await attempt(() => session.removeMember(t.id, p.id), done: '${p.name} was removed');
+          reload();
+        }
+      }),
+    ]);
   }
 
+  static String _a(String s) => '${'aeiou'.contains(s[0]) ? 'an' : 'a'} $s';
+
   @override
-  Widget build(BuildContext context) => FutureBuilder(
-        future: people,
-        builder: (_, s) {
-          if (s.hasError) return Center(child: TextButton(onPressed: reload, child: Text('${friendly(s.error!)} Tap to retry.')));
-          if (!s.hasData) return const Center(child: CircularProgressIndicator());
+  Widget build(BuildContext context) => Loaded<(List<Person>, List<Invite>)>(
+        key: _loaded,
+        load: () async => (await session.people(widget.team.id), widget.team.role.leads ? await session.invites(widget.team.id) : <Invite>[]),
+        waiting: const Body(refresh: false, children: [SizedBox(height: 12), Skeleton(rows: 6)]),
+        builder: (context, d) {
+          final (people, invites) = d;
           final mine = widget.team.role;
-          return Page(refresh: false, children: [
-            if (s.data!.isEmpty) const Empty('Nobody here yet.'),
-            for (final role in Role.values.reversed)
-              if (s.data!.any((p) => p.role == role)) ...[
-                Heading(role.label),
-                for (final p in s.data!.where((p) => p.role == role))
-                  ListTile(
-                    contentPadding: EdgeInsets.zero,
-                    title: Text(p.id == session.me ? '${p.name} (you)' : p.name),
-                    trailing: p.direct && p.id != session.me && mine.leads && (mine == Role.organiser || mine.index > p.role.index)
-                        ? IconButton(tooltip: 'Manage ${p.name}', icon: const Icon(Icons.more_vert), onPressed: () => manage(p))
-                        : null,
-                  ),
-              ],
-          ]);
+          return RefreshIndicator(
+            onRefresh: () async => reload(),
+            child: Body(refresh: false, bottom: 110, children: [
+              if (people.isEmpty && invites.isEmpty) const Empty('Nobody here yet.', icon: Ic.usersRound),
+              for (final role in Role.values.reversed)
+                if (people.any((p) => p.role == role)) ...[
+                  Heading(people.where((p) => p.role == role).length == 1 ? role.label : '${role.label}s', top: 14, trailing: Muted('${people.where((p) => p.role == role).length}')),
+                  Group(children: [
+                    for (final p in people.where((p) => p.role == role))
+                      Builder(builder: (context) {
+                        final can = p.direct && p.id != session.me && mine.leads && (mine == Role.organiser || mine.index > p.role.index);
+                        return Line(p.id == session.me ? '${p.name} (you)' : p.name,
+                            leading: Avatar(p.name, size: 36),
+                            onTap: can ? () => manage(p) : null,
+                            trailing: can ? Icon(Ic.ellipsis, size: 19, color: context.colors.outline, semanticLabel: 'Manage ${p.name}') : null);
+                      }),
+                  ]),
+                ],
+              WaitingToJoin(invites, reload),
+            ]),
+          );
         },
+      );
+}
+
+/// People who have a code but have not used it.
+class WaitingToJoin extends StatelessWidget {
+  const WaitingToJoin(this.invites, this.changed, {super.key});
+  final List<Invite> invites;
+  final VoidCallback changed;
+
+  void manage(BuildContext context, Invite i) => actions(i.name, detail: '${i.email}\nThe code runs out ${inline(fmtDay(i.expires))}.', [
+        Line('Make a new code', icon: Ic.refreshCw, detail: 'The old one stops working', onTap: () async {
+          close();
+          await attempt(refresh: false, () async {
+            final code = await session.newInviteCode(i.id);
+            showCode(title: 'Join code for ${i.name}', code: code, note: 'For ${i.email}. It works once and lasts 14 days.', message: inviteText(i.email));
+          });
+          changed();
+        }),
+        Line('Cancel the invite', icon: Ic.ban, color: context.tones.bad, onTap: () async {
+          close();
+          await attempt(refresh: false, () => session.cancelInvite(i.id), done: 'Invite cancelled');
+          changed();
+        }),
+      ]);
+
+  @override
+  Widget build(BuildContext context) => invites.isEmpty
+      ? const SizedBox.shrink()
+      : Column(children: [
+          const Heading('Waiting to join'),
+          Group(children: [
+            for (final i in invites)
+              Line(i.name,
+                  leading: Opacity(opacity: .55, child: Avatar(i.name, size: 36)),
+                  detail: '${i.role?.label ?? i.office!.label}, ${i.expires.isAfter(clock()) ? 'has a code' : 'code expired'}',
+                  onTap: () => manage(context, i),
+                  trailing: Icon(Ic.ellipsis, size: 19, color: context.colors.outline, semanticLabel: 'Manage invite for ${i.name}')),
+          ]),
+        ]);
+}
+
+/// Admins only: who signs off passes and OD.
+class ApproversScreen extends StatefulWidget {
+  const ApproversScreen({super.key});
+  @override
+  State<ApproversScreen> createState() => _ApproversScreenState();
+}
+
+class _ApproversScreenState extends State<ApproversScreen> {
+  final _loaded = GlobalKey<LoadedState>();
+  void reload() => _loaded.currentState?.reload();
+
+  @override
+  Widget build(BuildContext context) => Screen(
+        title: 'Approvers',
+        action: ActionButton('Add an approver', () async {
+          await open(const AddPersonScreen());
+          reload();
+        }, icon: Ic.userRoundPlus),
+        child: Loaded<(List<OfficeHolder>, List<Invite>)>(
+          key: _loaded,
+          load: () async => (await session.officeHolders(), await session.invites(null)),
+          waiting: const Body(refresh: false, children: [Skeleton(rows: 5)]),
+          builder: (context, d) {
+            final (holders, invites) = d;
+            return Body(refresh: false, children: [
+              const Muted('They sign off passes and OD for every team. Heads and organisers do it for their own.', style: T.body),
+              for (final o in Office.values) ...[
+                Heading(o.label, top: 22),
+                if (holders.every((h) => h.office != o)) Empty('Nobody yet.', icon: Ic.stamp),
+                Group(children: [
+                  for (final h in holders.where((h) => h.office == o))
+                    Line(h.id == session.me ? '${h.name} (you)' : h.name,
+                        leading: Avatar(h.name, size: 36),
+                        trailing: h.id == session.me && o == Office.admin
+                            ? null
+                            : IconButton(
+                                tooltip: 'Remove ${h.name} as ${o.label}',
+                                icon: Icon(Ic.x, size: 18, color: context.colors.outline),
+                                onPressed: () async {
+                                  if (await confirm('Remove ${h.name} as ${o.label}?', 'Remove', detail: 'Requests waiting for this step need someone else in the role.')) {
+                                    await attempt(() => session.removeOffice(h.id, o));
+                                    reload();
+                                  }
+                                })),
+                ]),
+              ],
+              WaitingToJoin(invites, reload),
+            ]);
+          },
+        ),
       );
 }
 
@@ -101,44 +197,39 @@ class _AddPersonScreenState extends State<AddPersonScreen> {
     super.dispose();
   }
 
-  Future<void> save() => attempt(refresh: false, () async {
-        final who = name.text.trim();
-        final code = await db.rpc('add_person', params: {
-          'p_email': email.text,
-          'p_name': who,
-          'p_team': widget.team?.id,
-          'p_role': widget.team == null ? null : role.name,
-          'p_office': widget.team == null ? office.name : null,
-        }) as String?;
-        if (code == null) {
-          say('They already have a login, so they were added straight away.');
-        } else {
-          await showCode('Join code', who, code, 'Install Aaruush Crew, tap "I have a join code", and use ${email.text.trim()}. It works once and lasts 14 days.');
-        }
-        name.clear();
-        email.clear();
-      });
+  Future<void> save() async {
+    final who = name.text.trim(), mail = email.text.trim();
+    if (who.isEmpty) return say('Enter their name.', icon: Ic.circleAlert);
+    if (!mail.contains('@')) return say('Enter their email address.', icon: Ic.circleAlert);
+    FocusManager.instance.primaryFocus?.unfocus();
+    String? code;
+    if (!await attempt(refresh: false, () async {
+      code = await session.addPerson(mail, who, teamId: widget.team?.id, role: widget.team == null ? null : role, office: widget.team == null ? office : null);
+    })) {
+      return;
+    }
+    name.clear();
+    email.clear();
+    if (code == null) return say('$who has been added', detail: 'They already have a login, so no code is needed.', icon: Ic.check);
+    await showCode(title: 'Join code for $who', code: code!, note: 'For $mail. It works once and lasts 14 days.', message: inviteText(mail));
+  }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: Text(widget.team == null ? 'Add an approver' : 'Add person')),
-        body: Page(refresh: false, children: [
-          Muted(widget.team?.name ?? 'Approvers sign off passes and OD for every team.'),
-          Labelled('Name', TextField(controller: name, textCapitalization: TextCapitalization.words)),
-          Labelled('Email', TextField(controller: email, keyboardType: TextInputType.emailAddress, autocorrect: false)),
+  Widget build(BuildContext context) => Screen(
+        title: widget.team == null ? 'Add an approver' : 'Add person',
+        action: ActionButton('Get join code', save),
+        child: Body(refresh: false, children: [
+          Muted(widget.team == null ? 'Approvers sign off passes and OD for every team.' : 'To ${widget.team!.name}', style: T.body),
+          Labelled('Name', Input(name, caps: TextCapitalization.words, max: 80)),
+          Labelled('Email', hint: 'They sign in with this.', Input(email, keyboard: TextInputType.emailAddress, correct: false, last: true)),
           Labelled(
               'Role',
-              widget.team == null
-                  ? DropdownButtonFormField<Office>(
-                      initialValue: office,
-                      items: [for (final o in Office.values) DropdownMenuItem(value: o, child: Text(o.label))],
-                      onChanged: (v) => office = v!)
-                  : DropdownButtonFormField<Role>(
-                      initialValue: role,
-                      items: [for (final r in widget.team!.role.grantable) DropdownMenuItem(value: r, child: Text(r.label))],
-                      onChanged: (v) => role = v!)),
-          const SizedBox(height: 28),
-          ActionButton('Get join code', save),
+              Wrap(spacing: 8, runSpacing: 8, children: [
+                if (widget.team == null)
+                  for (final o in Office.values) Pill(o.label, on: o == office, onTap: () => setState(() => office = o))
+                else
+                  for (final r in widget.team!.role.grantable) Pill(r.label, on: r == role, onTap: () => setState(() => role = r)),
+              ])),
         ]),
       );
 }

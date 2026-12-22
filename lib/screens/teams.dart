@@ -1,12 +1,12 @@
-import 'dart:async';
+import 'package:flutter/material.dart';
+import 'package:get/get.dart' show Obx;
 
-import 'package:flutter/material.dart' hide Page;
-import 'package:get/get.dart';
-
+import '../icons.dart';
 import '../models.dart';
 import '../session.dart';
 import '../theme.dart';
 import '../ui.dart';
+import 'chat.dart';
 import 'meetings.dart';
 import 'people.dart';
 import 'tasks.dart';
@@ -14,19 +14,25 @@ import 'tasks.dart';
 class TeamsTab extends StatelessWidget {
   const TeamsTab({super.key});
 
-  Widget _tile(Team t, {bool child = false}) => Padding(
-        padding: EdgeInsets.only(left: child ? 16 : 0),
-        child: Panel(
-          onTap: () => Get.to(() => TeamScreen(t.id)),
+  Widget _row(BuildContext context, Team t) => InkWell(
+        onTap: () => open(TeamScreen(t.id)),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
           child: Row(children: [
+            TeamMark(t.kind, size: 42),
+            const SizedBox(width: 14),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(t.name, style: const TextStyle(fontWeight: FontWeight.w600)),
-                Muted(t.lastBody == null ? t.role.label : '${t.lastSender}: ${t.lastBody!.replaceAll('\n', ' ')}', lines: 1),
+                Text(t.name, maxLines: 2, overflow: TextOverflow.ellipsis, style: T.strong.copyWith(fontWeight: t.unread > 0 ? FontWeight.w700 : null)),
+                Muted(t.lastBody == null ? 'No messages yet' : '${t.lastSender!.split(' ').first}: ${t.lastBody!.replaceAll('\n', ' ')}', lines: 1),
               ]),
             ),
-            const SizedBox(width: 8),
-            CountBadge(t.unread),
+            const SizedBox(width: 10),
+            Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+              if (t.lastAt != null) Muted(sameDay(t.lastAt!, clock()) ? fmtTime(t.lastAt!) : fmtDay(t.lastAt!), style: T.tiny),
+              const SizedBox(height: 4),
+              CountBadge(t.unread),
+            ]),
           ]),
         ),
       );
@@ -34,64 +40,84 @@ class TeamsTab extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Obx(() {
         final teams = session.teams;
-        List<Widget> under(Team t, bool child) => [
-              _tile(t, child: child),
-              for (final c in teams.where((c) => c.parentId == t.id)) ...under(c, true),
+        bool under(Team t) => t.parentId != null && session.team(t.parentId!) != null;
+        List<Team> below(Team t) => [for (final c in teams.where((c) => c.parentId == t.id)) ...[c, ...below(c)]];
+        List<Widget> cards(bool direct) => [
+              for (final root in teams.where((t) => !under(t) && t.direct == direct))
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 12),
+                  child: Group(children: [_row(context, root), for (final c in below(root)) _row(context, c)]),
+                ),
             ];
-        final roots = teams.where((t) => t.parentId == null || session.team(t.parentId!) == null);
-        return Scaffold(
-          appBar: AppBar(title: const Text('Teams'), actions: [
-            if (session.isAdmin)
-              IconButton(tooltip: 'Add a team', onPressed: () => newTeam(null), icon: const Icon(Icons.add)),
-            const SizedBox(width: 8),
-          ]),
-          body: Page(children: [
-            if (teams.isEmpty) const Empty("You're not in a team yet."),
-            for (final r in roots) ...under(r, false),
-          ]),
-        );
+        final yours = cards(true), others = cards(false);
+        return TabPage('Teams', trailing: session.isAdmin ? IconButton(tooltip: 'Add a team', onPressed: () => newTeam(null), icon: const Icon(Ic.plus)) : null, children: [
+          if (teams.isEmpty) const Empty("You're not in a team yet. Ask your head to add you.", icon: Ic.usersRound),
+          ...yours,
+          if (others.isNotEmpty) Heading(yours.isEmpty ? 'Teams you can see' : 'Other teams you can see', top: yours.isEmpty ? 0 : 16),
+          ...others,
+        ]);
       });
 }
 
-const _kinds = {'domain': 'Domain', 'committee': 'Committee', 'team': 'Team', 'division': 'Division', 'event': 'Event crew'};
+const kindNames = {'domain': 'Domain', 'committee': 'Committee', 'team': 'Team', 'division': 'Division', 'event': 'Event crew'};
 
-Future<void> newTeam(Team? parent) async {
+Future<void> newTeam(Team? parent) => sheet((_) => _NewTeam(parent));
+
+class _NewTeam extends StatefulWidget {
+  const _NewTeam(this.parent);
+  final Team? parent;
+  @override
+  State<_NewTeam> createState() => _NewTeamState();
+}
+
+class _NewTeamState extends State<_NewTeam> {
   final name = TextEditingController();
-  final kinds = parent == null
+  late final kinds = widget.parent == null
       ? ['domain', 'committee', 'team', 'event']
-      : parent.role == Role.organiser
+      : widget.parent!.role == Role.organiser
           ? ['event', 'division']
           : ['event'];
-  var kind = kinds.first;
-  final go = await Get.dialog<bool>(AlertDialog(
-    title: Text(parent == null ? 'Add a team' : 'Add under ${parent.name}'),
-    content: Column(mainAxisSize: MainAxisSize.min, children: [
-      TextField(controller: name, autofocus: true, maxLength: 60, textCapitalization: TextCapitalization.words, decoration: const InputDecoration(labelText: 'Name', counterText: '')),
-      const SizedBox(height: 12),
-      DropdownButtonFormField<String>(
-          initialValue: kind,
-          items: [for (final k in kinds) DropdownMenuItem(value: k, child: Text(_kinds[k]!))],
-          onChanged: (v) => kind = v!),
-    ]),
-    actions: [
-      TextButton(onPressed: () => Get.back(result: false), child: const Text('Cancel')),
-      TextButton(onPressed: () => Get.back(result: true), child: const Text('Add')),
-    ],
-  ));
-  if (go == true && name.text.trim().isNotEmpty) {
-    await attempt(() => db.rpc('create_team', params: {'p_name': name.text, 'p_kind': kind, 'p_parent': parent?.id}), done: 'Added');
+  late var kind = kinds.first;
+
+  @override
+  void dispose() {
+    name.dispose();
+    super.dispose();
   }
+
+  @override
+  Widget build(BuildContext context) => Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        SheetTitle(widget.parent == null ? 'Add a team' : 'Add under ${widget.parent!.name}',
+            detail: widget.parent == null ? null : 'Event crews are for one event. Divisions share the parent team\'s chat and meetings.'),
+        Input(name, hint: 'Name', max: 60, focus: true, last: true, caps: TextCapitalization.words),
+        const SizedBox(height: 14),
+        Wrap(spacing: 8, runSpacing: 8, children: [for (final k in kinds) Pill(kindNames[k]!, on: k == kind, onTap: () => setState(() => kind = k))]),
+        const SizedBox(height: 20),
+        ListenableBuilder(
+            listenable: name,
+            builder: (_, _) => ActionButton('Add ${kindNames[kind]!.toLowerCase()}', name.text.trim().isEmpty
+                ? null
+                : () async {
+                    final n = name.text.trim();
+                    if (await attempt(() => session.createTeam(n, kind, widget.parent?.id))) {
+                      close();
+                      say('$n added', icon: Ic.check);
+                    }
+                  })),
+      ]);
 }
 
 class TeamScreen extends StatefulWidget {
-  const TeamScreen(this.id, {super.key});
+  const TeamScreen(this.id, {super.key, this.tab = 0});
   final String id;
+  final int tab;
   @override
   State<TeamScreen> createState() => _TeamScreenState();
 }
 
 class _TeamScreenState extends State<TeamScreen> with SingleTickerProviderStateMixin {
-  late final tabs = TabController(length: 4, vsync: this)..addListener(() => setState(() {}));
+  late final tabs = TabController(length: 4, initialIndex: widget.tab, vsync: this);
+  final people = GlobalKey<PeopleViewState>();
 
   @override
   void dispose() {
@@ -99,182 +125,118 @@ class _TeamScreenState extends State<TeamScreen> with SingleTickerProviderStateM
     super.dispose();
   }
 
+  Future<void> add(Team team) async {
+    switch (tabs.index) {
+      case 1:
+        await open(MeetingForm(team: team));
+      case 2:
+        await open(TaskForm(team: team));
+      case 3:
+        await open(AddPersonScreen(team: team));
+        people.currentState?.reload();
+    }
+  }
+
   @override
   Widget build(BuildContext context) => Obx(() {
-        final team = session.team(widget.id);
-        if (team == null) return Scaffold(appBar: AppBar(), body: const Center(child: Text("You're no longer in this team.")));
-        final now = DateTime.now();
-        final all = session.meetings.where((m) => m.teamId == team.id);
-        final next = all.where((m) => !m.cancelled && m.ends.isAfter(now)).toList();
-        final past = all.where((m) => m.cancelled || !m.ends.isAfter(now)).toList().reversed;
-        final tasks = session.tasks.where((t) => t.teamId == team.id).toList()..sort((a, b) => (a.done ? 1 : 0) - (b.done ? 1 : 0));
+        final team = session.team(widget.id), c = context.colors;
+        if (team == null) return const Screen(child: Centered("You're no longer in this team.", icon: Ic.usersRound));
+        final meetings = session.meetings.where((m) => m.teamId == team.id).toList();
+        final tasks = session.tasks.where((t) => t.teamId == team.id).toList();
+        final todo = tasks.where((t) => !t.done).toList(), done = tasks.where((t) => t.done).toList();
         return Scaffold(
           appBar: AppBar(
-            title: Text(team.name),
+            leading: const BackKey(),
+            title: Text(team.name, maxLines: 2, softWrap: true, style: T.heading.copyWith(fontSize: team.name.length > 24 ? 15.5 : 18, height: 1.2)),
             actions: [
               if (team.role.leads)
-                IconButton(tooltip: 'Add an event crew or division', onPressed: () => newTeam(team), icon: const Icon(Icons.group_add_outlined)),
+                IconButton(
+                    tooltip: 'More',
+                    onPressed: () => actions(team.name, [
+                          Line(team.role == Role.organiser ? 'Add an event crew or division' : 'Add an event crew', icon: Ic.gitBranch, onTap: () {
+                            close();
+                            newTeam(team);
+                          }),
+                        ]),
+                    icon: const Icon(Ic.ellipsis, size: 22)),
               const SizedBox(width: 8),
             ],
-            bottom: TabBar(controller: tabs, tabs: const [Tab(text: 'Chat'), Tab(text: 'Meetings'), Tab(text: 'Tasks'), Tab(text: 'People')]),
-          ),
-          floatingActionButton: !team.role.leads || tabs.index == 0
-              ? null
-              : FloatingActionButton.extended(
-                  onPressed: () => switch (tabs.index) {
-                    1 => Get.to(() => MeetingForm(team)),
-                    2 => Get.to(() => TaskForm(team)),
-                    _ => Get.to(() => AddPersonScreen(team: team)),
-                  },
-                  icon: const Icon(Icons.add),
-                  label: Text(const ['', 'New meeting', 'New task', 'Add person'][tabs.index]),
+            bottom: PreferredSize(
+              preferredSize: const Size.fromHeight(60),
+              child: Container(
+                margin: EdgeInsets.fromLTRB(Body.side(context), 4, Body.side(context), 10),
+                padding: const EdgeInsets.all(4),
+                height: 46,
+                decoration: BoxDecoration(color: context.tones.card, borderRadius: BorderRadius.circular(16)),
+                child: TabBar(
+                  controller: tabs,
+                  dividerHeight: 0,
+                  indicatorSize: TabBarIndicatorSize.tab,
+                  indicatorAnimation: TabIndicatorAnimation.linear,
+                  splashBorderRadius: BorderRadius.circular(12),
+                  indicator: BoxDecoration(
+                      color: context.dark ? c.surfaceContainerHighest : Colors.white,
+                      borderRadius: BorderRadius.circular(12),
+                      boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: context.dark ? .3 : .08), blurRadius: 8, offset: const Offset(0, 2))]),
+                  labelPadding: EdgeInsets.zero,
+                  labelStyle: T.small.copyWith(fontFamily: 'Montserrat', fontWeight: FontWeight.w700),
+                  unselectedLabelStyle: T.small.copyWith(fontFamily: 'Montserrat', fontWeight: FontWeight.w600),
+                  labelColor: c.onSurface,
+                  unselectedLabelColor: c.onSurfaceVariant,
+                  tabs: const [Tab(text: 'Chat'), Tab(text: 'Meetings'), Tab(text: 'Tasks'), Tab(text: 'People')],
                 ),
+              ),
+            ),
+          ),
+          floatingActionButton: !team.role.leads
+              ? null
+              : AnimatedBuilder(
+                  animation: tabs.animation!,
+                  builder: (context, _) {
+                    final at = tabs.animation!.value.round(), away = (tabs.animation!.value - at).abs();
+                    return at == 0 ? const SizedBox.shrink() : Transform.scale(scale: (1 - away * 1.6).clamp(0, 1), child: AddButton(const ['', 'New meeting', 'New task', 'Add person'][at], () => add(team)));
+                  }),
           body: TabBarView(controller: tabs, children: [
             ChatView(team.id, team.role.leads),
-            Page(children: [
-              if (next.isEmpty) const Empty('Nothing scheduled.'),
-              for (final m in next) MeetingTile(m, showTeam: false),
-              if (past.isNotEmpty) const Heading('Last 30 days'),
-              for (final m in past) MeetingTile(m, showTeam: false),
+            Body(bottom: 110, children: [
+              MeetingList(meetings, showTeam: false, action: team.role.leads ? 'Schedule one' : null, onAction: () => open(MeetingForm(team: team))),
             ]),
-            Page(children: [
-              if (tasks.isEmpty) const Empty('No tasks yet.'),
-              for (final t in tasks) TaskTile(t, showTeam: false),
+            Body(bottom: 110, children: [
+              if (todo.isEmpty)
+                Empty(done.isEmpty ? 'No tasks yet.' : 'Every task is done.', icon: Ic.listChecks, action: team.role.leads ? 'Assign one' : null, onAction: () => open(TaskForm(team: team))),
+              Folding(items: todo, id: (t) => t.id, builder: (t) => TaskTile(t, showTeam: false)),
+              if (done.isNotEmpty) const Heading('Done'),
+              Folding(items: done, id: (t) => t.id, builder: (t) => TaskTile(t, showTeam: false)),
             ]),
-            PeopleView(team),
+            PeopleView(team, key: people),
           ]),
         );
       });
 }
 
-class ChatView extends StatefulWidget {
-  const ChatView(this.teamId, this.leads, {super.key});
-  final String teamId;
-  final bool leads;
+/// The floating button for adding things.
+class AddButton extends StatelessWidget {
+  const AddButton(this.label, this.onTap, {super.key, this.icon = Ic.plus});
+  final String label;
+  final IconData icon;
+  final VoidCallback onTap;
   @override
-  State<ChatView> createState() => _ChatViewState();
-}
-
-class _ChatViewState extends State<ChatView> with AutomaticKeepAliveClientMixin {
-  final input = TextEditingController();
-  List<Message>? messages;
-  bool offline = false, sending = false;
-  StreamSubscription? sub;
-  Timer? retry;
-
-  @override
-  bool get wantKeepAlive => true;
-
-  @override
-  void initState() {
-    super.initState();
-    listen();
-  }
-
-  void listen() {
-    sub?.cancel();
-    sub = db.from('messages').stream(primaryKey: ['id']).eq('team_id', widget.teamId).order('created_at').limit(200).listen((rows) {
-      if (!mounted) return;
-      setState(() {
-        messages = [for (final r in rows) Message(r)];
-        offline = false;
-      });
-      db.rpc('mark_read', params: {'p_team': widget.teamId}).then((_) => session.refreshTeams()).catchError((_) {});
-    }, onError: (_) {
-      if (!mounted) return;
-      setState(() => offline = true);
-      retry?.cancel();
-      retry = Timer(const Duration(seconds: 5), listen);
-    });
-  }
-
-  @override
-  void dispose() {
-    sub?.cancel();
-    retry?.cancel();
-    input.dispose();
-    super.dispose();
-  }
-
-  Future<void> send() async {
-    final text = input.text.trim();
-    if (text.isEmpty || sending) return;
-    setState(() => sending = true);
-    final ok = await attempt(refresh: false, () => db.from('messages').insert({'team_id': widget.teamId, 'body': text}));
-    if (!mounted) return;
-    setState(() => sending = false);
-    if (ok) input.clear();
-  }
-
-  Future<void> remove(Message m) async {
-    if (await confirm('Delete this message for everyone?', 'Delete')) {
-      if (await attempt(refresh: false, () => db.from('messages').delete().eq('id', m.id)) && mounted) {
-        setState(() => messages?.removeWhere((x) => x.id == m.id));
-      }
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    super.build(context);
-    final c = Theme.of(context).colorScheme, list = messages;
-    return Column(children: [
-      if (offline) const Padding(padding: EdgeInsets.all(8), child: Muted('Reconnecting…')),
-      Expanded(
-        child: list == null
-            ? const Center(child: CircularProgressIndicator())
-            : list.isEmpty
-                ? const Center(child: Muted('No messages yet. Say hello.', size: 15))
-                : ListView.builder(
-                    reverse: true,
-                    padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-                    keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-                    itemCount: list.length,
-                    itemBuilder: (_, i) {
-                      final m = list[i], older = i + 1 < list.length ? list[i + 1] : null;
-                      final mine = m.senderId == session.me;
-                      final newDay = older == null || fmtDay(older.at) != fmtDay(m.at);
-                      final showName = !mine && (newDay || older.senderId != m.senderId);
-                      return Column(crossAxisAlignment: mine ? CrossAxisAlignment.end : CrossAxisAlignment.start, children: [
-                        if (newDay) Center(child: Padding(padding: const EdgeInsets.symmetric(vertical: 12), child: Muted(fmtDay(m.at), size: 12))),
-                        if (showName)
-                          Padding(
-                              padding: const EdgeInsets.only(top: 10, left: 4, bottom: 3),
-                              child: Text(m.sender, style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700))),
-                        GestureDetector(
-                          onLongPress: mine || widget.leads ? () => remove(m) : null,
-                          child: Container(
-                            constraints: BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width * .78),
-                            margin: const EdgeInsets.only(bottom: 4),
-                            padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 9),
-                            decoration: BoxDecoration(color: mine ? orange : c.surfaceContainer, borderRadius: BorderRadius.circular(14)),
-                            child: Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-                              Text(m.body, style: TextStyle(height: 1.35, color: mine ? ink : c.onSurface)),
-                              Text(fmtTime(m.at), style: TextStyle(fontSize: 11, color: mine ? ink.withValues(alpha: .75) : c.onSurfaceVariant)),
-                            ]),
-                          ),
-                        ),
-                      ]);
-                    }),
-      ),
-      SafeArea(
-        top: false,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(12, 6, 8, 8),
-          child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-            Expanded(
-                child: TextField(
-                    controller: input,
-                    minLines: 1,
-                    maxLines: 5,
-                    maxLength: 2000,
-                    textCapitalization: TextCapitalization.sentences,
-                    decoration: const InputDecoration(hintText: 'Message', counterText: ''))),
-            const SizedBox(width: 4),
-            IconButton(tooltip: 'Send', onPressed: sending ? null : send, icon: const Icon(Icons.send), color: orange, padding: const EdgeInsets.all(14)),
-          ]),
+  Widget build(BuildContext context) => DecoratedBox(
+        decoration: ShapeDecoration(
+            shape: const StadiumBorder(), shadows: [BoxShadow(color: orange.withValues(alpha: context.dark ? .35 : .3), blurRadius: 24, offset: const Offset(0, 8))]),
+        child: Tap(
+          radius: 40,
+          color: orange,
+          onTap: onTap,
+          padding: const EdgeInsets.fromLTRB(20, 17, 24, 17),
+          child: Semantics(
+            button: true,
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              Icon(icon, size: 20, color: night),
+              const SizedBox(width: 9),
+              Text(label, style: T.strong.copyWith(fontWeight: FontWeight.w700, color: night)),
+            ]),
+          ),
         ),
-      ),
-    ]);
-  }
+      );
 }

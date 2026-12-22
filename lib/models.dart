@@ -2,15 +2,42 @@ import 'package:intl/intl.dart';
 
 typedef Json = Map<String, dynamic>;
 
+/// The time right now. Tests and the demo swap it for a fixed one.
+DateTime Function() clock = DateTime.now;
+
 DateTime _t(dynamic v) => DateTime.parse(v as String).toLocal();
+DateTime dayOf(DateTime d) => DateTime(d.year, d.month, d.day);
+bool sameDay(DateTime a, DateTime b) => dayOf(a) == dayOf(b);
+
 String fmtDay(DateTime d) {
-  final now = DateTime.now();
-  final days = DateTime(d.year, d.month, d.day).difference(DateTime(now.year, now.month, now.day)).inHours / 24;
-  return switch (days.round()) { 0 => 'Today', 1 => 'Tomorrow', -1 => 'Yesterday', _ => DateFormat('EEE d MMM').format(d) };
+  final days = DateTime.utc(d.year, d.month, d.day).difference(DateTime.utc(clock().year, clock().month, clock().day)).inDays;
+  return switch (days) { 0 => 'Today', 1 => 'Tomorrow', -1 => 'Yesterday', _ => DateFormat('EEE d MMM').format(d) };
 }
 
 String fmtTime(DateTime d) => DateFormat('h:mm a').format(d);
 String fmtWhen(DateTime d) => '${fmtDay(d)}, ${fmtTime(d)}';
+
+/// The same words inside a sentence: "today", but still "Thu 24 Dec".
+String inline(String when) => when.startsWith(RegExp('To|Yes')) ? when[0].toLowerCase() + when.substring(1) : when;
+
+/// "Just now", "12 min ago", then the time of day.
+String fmtAgo(DateTime d) {
+  final m = clock().difference(d).inMinutes;
+  return m < 1 ? 'Just now' : m < 60 ? '$m min ago' : fmtTime(d);
+}
+
+/// "5:00 to 6:00 PM", or "11:30 AM to 1:00 PM" when it crosses noon.
+String fmtRange(DateTime a, DateTime b) =>
+    '${(a.hour < 12) == (b.hour < 12) && sameDay(a, b) ? DateFormat('h:mm').format(a) : fmtTime(a)} to ${fmtTime(b)}';
+
+/// "42 min", "3 h 20 min", "2 days". Rounds up, so it never says 0 while there is time left.
+String fmtSpan(Duration d) {
+  final m = (d.inSeconds / 60).ceil();
+  if (m < 60) return '$m min';
+  if (m < 24 * 60) return m % 60 == 0 || m >= 600 ? '${(m / 60).round()} h' : '${m ~/ 60} h ${m % 60} min';
+  final days = (m / 1440).round();
+  return days == 1 ? '1 day' : '$days days';
+}
 
 /// Order matters: later roles outrank earlier ones, same as team_role in the database.
 enum Role {
@@ -58,9 +85,11 @@ class Team {
         direct = j['direct'],
         lastBody = j['last_body'],
         lastSender = j['last_sender'],
+        lastAt = j['last_at'] == null ? null : _t(j['last_at']),
         unread = j['unread'];
   final String id, name, kind;
   final String? parentId, lastBody, lastSender;
+  final DateTime? lastAt;
   final Role role;
 
   /// False when it is only visible because of a role in a parent team.
@@ -79,6 +108,25 @@ class Person {
   final bool direct;
 }
 
+/// Someone who has been given a code but has not used it yet.
+class Invite {
+  Invite(Json j)
+      : id = j['id'],
+        name = j['name'],
+        email = j['email'],
+        role = j['role'] == null ? null : Role.values.byName(j['role']),
+        office = j['office'] == null ? null : Office.values.byName(j['office']),
+        expires = _t(j['expires_at']);
+  final String id, name, email;
+  final Role? role;
+  final Office? office;
+  final DateTime expires;
+}
+
+typedef OfficeHolder = ({String id, String name, Office office});
+
+typedef Rsvp = ({String name, bool going});
+
 class Meeting {
   Meeting(Json j)
       : id = j['id'],
@@ -89,14 +137,32 @@ class Meeting {
         starts = _t(j['starts_at']),
         ends = _t(j['ends_at']),
         agenda = List<String>.from(j['agenda']),
+        bring = List<String>.from(j['prerequisites'] ?? const []),
         cancelled = j['cancelled'],
-        rsvps = {for (final r in j['rsvps'] as List) r['profile_id'] as String: r['going'] as bool};
+        createdBy = j['created_by'],
+        rsvps = {
+          for (final r in j['rsvps'] as List) r['profile_id'] as String: (name: (r['profiles']?['name'] ?? '') as String, going: r['going'] as bool)
+        };
   final String id, teamId, title, place;
+  final String? createdBy;
   final bool online, cancelled;
   final DateTime starts, ends;
   final List<String> agenda;
-  final Map<String, bool> rsvps;
-  int get going => rsvps.values.where((g) => g).length;
+
+  /// What to bring or prepare.
+  final List<String> bring;
+  final Map<String, Rsvp> rsvps;
+
+  bool get live => !cancelled && !clock().isBefore(starts) && clock().isBefore(ends);
+  bool get over => cancelled || !clock().isBefore(ends);
+  String get where => online ? 'Online' : place;
+
+  /// The joining link, if it is one a browser can open.
+  Uri? get link {
+    if (!online || place.trim().isEmpty) return null;
+    final u = Uri.tryParse(place.contains('://') ? place.trim() : 'https://${place.trim()}');
+    return u != null && {'https', 'http'}.contains(u.scheme) && u.host.contains('.') ? u : null;
+  }
 }
 
 class CrewTask {
@@ -108,11 +174,19 @@ class CrewTask {
         due = j['due_at'] == null ? null : _t(j['due_at']),
         status = j['status'],
         assignees = {for (final a in j['task_assignees'] as List) a['profile_id'] as String: a['profiles']['name'] as String};
+  CrewTask._(CrewTask t, this.status)
+      : id = t.id,
+        teamId = t.teamId,
+        title = t.title,
+        details = t.details,
+        due = t.due,
+        assignees = t.assignees;
   final String id, teamId, title, details, status;
   final DateTime? due;
   final Map<String, String> assignees;
   bool get done => status == 'done';
-  bool get overdue => !done && due != null && due!.isBefore(DateTime.now());
+  bool get overdue => !done && due != null && due!.isBefore(clock());
+  CrewTask withStatus(String s) => CrewTask._(this, s);
 }
 
 class PassEvent {
@@ -152,9 +226,13 @@ class Pass {
   final List<Json> classes;
   final List<PassEvent> events;
   String get label => kindLabels[kind]!;
-  String get when => fmtDay(starts) == fmtDay(ends)
-      ? '${fmtDay(starts)}, ${fmtTime(starts)} to ${fmtTime(ends)}'
-      : '${fmtWhen(starts)} to ${fmtWhen(ends)}';
+  bool get over => !clock().isBefore(ends);
+  bool get pending => status == 'pending';
+  bool get valid => status == 'approved' && !over;
+  bool get inUse => valid && !clock().isBefore(starts);
+
+  /// Still worth looking at: waiting, or approved and not finished.
+  bool get active => !over && (pending || status == 'approved');
 }
 
 class Note {
