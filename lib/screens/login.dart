@@ -34,7 +34,9 @@ class _LoginScreenState extends State<LoginScreen> {
         case _Mode.signIn:
           break;
         case _Mode.join:
-          await db.auth.signUp(email: e, password: p, data: {'code': code.text});
+          final r = await db.auth.signUp(email: e, password: p, data: {'code': code.text});
+          // Only happens if the server is set to confirm emails, which this app does not need. See README.
+          if (r.session == null) say('Check your email to confirm your login, then sign in.');
           return;
         case _Mode.reset:
           await db.rpc('redeem_reset', params: {'p_email': e, 'p_code': code.text, 'p_password': p});
