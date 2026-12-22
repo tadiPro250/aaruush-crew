@@ -42,6 +42,11 @@ void main() {
       await rest();
     }
 
+    Future<void> back() async {
+      await t.pageBack();
+      await rest();
+    }
+
     Future<void> down(Finder f) async {
       await t.dragUntilVisible(f, find.byType(Scrollable).hitTestable().last, const Offset(0, -220), maxIteration: 30);
       await rest(500);
@@ -113,7 +118,9 @@ void main() {
     await tap(button('Schedule meeting'));
     await see(find.text('Scheduled for tomorrow, 4:30 PM'));
     final meeting = session.meetings.firstWhere((m) => m.title == title);
-    expect((meeting.bring, meeting.agenda, meeting.starts), (['Laptop', 'Spare wires'], ['Check the arena size'], starts));
+    expect(meeting.bring, ['Laptop', 'Spare wires']);
+    expect(meeting.agenda, ['Check the arena size']);
+    expect(meeting.starts, starts);
 
     // Their own meeting is in their notifications too, without counting as news.
     await rest(4000);
@@ -123,8 +130,7 @@ void main() {
     await tap(find.byIcon(Ic.bell));
     await see(find.text('Coming up'));
     await shot('04_notifications');
-    await t.pageBack();
-    await rest();
+    await back();
 
     // ───────── and adds someone: Copy takes the code alone ─────────
     await tap(find.text('Teams'));
@@ -143,12 +149,11 @@ void main() {
     expect(code, matches(r'^[A-Z0-9]{4}-[A-Z0-9]{4}$'));
     await shot('06_join_code');
     await tap(find.text('Done'));
-    await t.pageBack();
+    await back();
     await down(find.text('Waiting to join'));
     await see(find.text('Volunteer, has a code'));
     await shot('07_people');
-    await t.pageBack();
-    await rest();
+    await back();
     await signOut();
 
     // ───────── the new person joins with it ─────────
@@ -174,10 +179,8 @@ void main() {
     expect(session.prepared[meeting.id], {'Laptop'}, reason: 'saved on the server');
     expect(session.meetings.firstWhere((m) => m.id == meeting.id).rsvps[session.me]?.going, isTrue);
     await shot('09_meeting');
-    await t.pageBack();
-    await rest();
-    await t.pageBack();
-    await rest();
+    await back();
+    await back();
 
     await tap(find.text('Teams'));
     await tap(find.text('Embedded Systems & Mechatronics'));
@@ -193,8 +196,7 @@ void main() {
     await tap(find.text('People'));
     await see(find.text('Tara Demo (you)'));
     expect(find.text('Add person'), findsNothing, reason: 'volunteers cannot add people');
-    await t.pageBack();
-    await rest();
+    await back();
 
     // ───────── a pass needs their details first ─────────
     await tap(find.byIcon(Ic.plus));
@@ -226,8 +228,7 @@ void main() {
     await tap(find.text('Overnight pass'));
     await see(find.text('Approvals'));
     await shot('12_pass');
-    await t.pageBack();
-    await rest();
+    await back();
     await signOut();
 
     // ───────── the head approves it, then calls the meeting off ─────────
@@ -242,10 +243,8 @@ void main() {
     final Pass moved = (await session.pass(mine.id))!;
     expect(moved.stage, 'organiser');
     await shot('13_approved');
-    await t.pageBack();
-    await rest();
-    await t.pageBack();
-    await rest();
+    await back();
+    await back();
     openMeeting() => open(MeetingScreen(meeting.id));
     openMeeting();
     await rest(1500);
@@ -255,8 +254,7 @@ void main() {
     await see(find.text('Cancel this meeting?'));
     await tap(button('Cancel meeting'));
     await see(find.textContaining('Cancelled. '));
-    await t.pageBack();
-    await rest();
+    await back();
     await signOut();
 
     // ───────── and the new person hears about both ─────────
@@ -264,8 +262,7 @@ void main() {
     await tap(find.byIcon(Ic.bell));
     await see(find.text('Cancelled: $title'));
     await shot('14_news');
-    await t.pageBack();
-    await rest();
+    await back();
     await signOut();
   }, timeout: const Timeout(Duration(minutes: 6)));
 }

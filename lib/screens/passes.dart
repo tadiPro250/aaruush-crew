@@ -21,7 +21,7 @@ String statusText(Pass p, DateTime now) => switch (p.status) {
           ? 'Approved, now over'
           : p.inUse
               ? 'Approved, ${fmtSpan(p.ends.difference(now))} left'
-              : 'Approved, starts in ${fmtSpan(p.starts.difference(now))}',
+              : 'Approved, starts ${fmtIn(p.starts, now)}',
       'rejected' => 'Rejected',
       _ => 'Cancelled',
     };

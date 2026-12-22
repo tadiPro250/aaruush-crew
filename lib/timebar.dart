@@ -25,8 +25,9 @@ class Wait {
             ? (const Duration(days: 1), 4, '1 day before')
             : (const Duration(days: 7), 7, '1 week before');
     final near = left.inMinutes < 60;
-    return Wait._((1 - left.inSeconds / span.inSeconds).clamp(0, 1), steps, from, 'Starts ${fmtTime(m.starts)}', 'in ${fmtSpan(left)}',
-        near ? '${'${left.inMinutes}'.padLeft(2, '0')}:${'${left.inSeconds % 60}'.padLeft(2, '0')}' : 'in ${fmtSpan(left)}', false, near);
+    final short = fmtIn(m.starts, now);
+    return Wait._((1 - left.inSeconds / span.inSeconds).clamp(0, 1), steps, from, 'Starts ${fmtTime(m.starts)}', short,
+        near ? '${'${left.inMinutes}'.padLeft(2, '0')}:${'${left.inSeconds % 60}'.padLeft(2, '0')}' : short, false, near);
   }
 
   /// 0 to 1 along the bar. Null when there is nothing to wait for.

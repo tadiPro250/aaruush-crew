@@ -144,6 +144,9 @@ void main() {
     }
 
     says(at(-3, 18), 'in 3 days', 'in 3 days', 4 / 7, from: '1 week before', to: 'Starts 6:00 PM');
+    says(at(-2, 23), 'in 2 days', 'in 2 days', 1 - 43 / 168, from: '1 week before', to: 'Starts 6:00 PM');
+    says(at(-1, 3), 'in 1 day', 'in 1 day', 1 - 39 / 168, from: '1 week before', to: 'Starts 6:00 PM'); // the page also says "Tomorrow"
+    says(at(-1, 19), 'in 23 h', 'in 23 h', 1 / 24, from: '1 day before', to: 'Starts 6:00 PM');
     says(at(0, 12), 'in 6 h', 'in 6 h', .75, from: '1 day before', to: 'Starts 6:00 PM');
     says(at(0, 17), 'in 1 h', 'in 1 h', 23 / 24, from: '1 day before', to: 'Starts 6:00 PM');
     says(at(0, 17, 45), 'in 15 min', '15:00', .75, from: '1 hour before', to: 'Starts 6:00 PM');

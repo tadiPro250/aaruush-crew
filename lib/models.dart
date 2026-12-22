@@ -9,10 +9,11 @@ DateTime _t(dynamic v) => DateTime.parse(v as String).toLocal();
 DateTime dayOf(DateTime d) => DateTime(d.year, d.month, d.day);
 bool sameDay(DateTime a, DateTime b) => dayOf(a) == dayOf(b);
 
-String fmtDay(DateTime d) {
-  final days = DateTime.utc(d.year, d.month, d.day).difference(DateTime.utc(clock().year, clock().month, clock().day)).inDays;
-  return switch (days) { 0 => 'Today', 1 => 'Tomorrow', -1 => 'Yesterday', _ => DateFormat('EEE d MMM').format(d) };
-}
+/// Dates apart, whatever the time of day.
+int _days(DateTime from, DateTime to) => DateTime.utc(to.year, to.month, to.day).difference(DateTime.utc(from.year, from.month, from.day)).inDays;
+
+String fmtDay(DateTime d) =>
+    switch (_days(clock(), d)) { 0 => 'Today', 1 => 'Tomorrow', -1 => 'Yesterday', _ => DateFormat('EEE d MMM').format(d) };
 
 String fmtTime(DateTime d) => DateFormat('h:mm a').format(d);
 String fmtWhen(DateTime d) => '${fmtDay(d)}, ${fmtTime(d)}';
@@ -35,9 +36,13 @@ String fmtSpan(Duration d) {
   final m = (d.inSeconds / 60).ceil();
   if (m < 60) return '$m min';
   if (m < 24 * 60) return m % 60 == 0 || m >= 600 ? '${(m / 60).round()} h' : '${m ~/ 60} h ${m % 60} min';
-  final days = (m / 1440).round();
-  return days == 1 ? '1 day' : '$days days';
+  return _plural((m / 1440).round());
 }
+
+String _plural(int days) => days == 1 ? '1 day' : '$days days';
+
+/// "in 42 min", "in 3 h 20 min". From a day ahead it counts dates, so what is called tomorrow is never "in 2 days".
+String fmtIn(DateTime then, DateTime now) => then.difference(now).inHours < 24 ? 'in ${fmtSpan(then.difference(now))}' : 'in ${_plural(_days(now, then))}';
 
 /// Order matters: later roles outrank earlier ones, same as team_role in the database.
 enum Role {
