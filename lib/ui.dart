@@ -1178,7 +1178,7 @@ class _LinesFieldState extends State<LinesField> {
                     textInputAction: TextInputAction.next,
                     onChanged: (_) => changed(),
                     onEditingComplete: () => i + 1 < rows.length ? rows[i + 1].$2.requestFocus() : f.unfocus(),
-                    decoration: InputDecoration(hintText: i == rows.length - 1 ? widget.hint : null, counterText: '', filled: false, contentPadding: const EdgeInsets.symmetric(horizontal: 6, vertical: 14), focusedBorder: InputBorder.none),
+                    decoration: InputDecoration(hintText: i == rows.length - 1 ? widget.hint : null, counterText: '', filled: false, contentPadding: const EdgeInsets.symmetric(horizontal: 6, vertical: 14), enabledBorder: InputBorder.none, focusedBorder: InputBorder.none),
                   ),
                 ),
                 if (i < rows.length - 1)
