@@ -2,7 +2,9 @@
 
 An app for the people who run Aaruush: volunteers, members, heads, project coordinators and organisers. One Flutter codebase for Android and iPhone, with Supabase behind it.
 
-- **Meetings**: online or offline, with an agenda, a joining link or venue, and who is going
+- **Today**: one page for the person holding the phone. What is next and how long until it starts, what to bring, their week, tasks and passes
+- **Meetings**: online or offline, with an agenda, what to bring, a joining link or venue, and who is going
+- **Countdown**: a time bar in the phone's notifications before each meeting, with the place and what is still to be packed
 - **Tasks**: heads and above assign them, whoever has the task marks it done
 - **Team chat**: live, one per team, with unread counts
 - **Late permits, overnight passes and OD**: apply in the app and follow the approval step by step
@@ -21,12 +23,30 @@ The public [Aaruush Connect](https://aaruush.org) app is for fest participants. 
 | Create divisions | | | | | ✓ |
 
 - Heads and above keep their role in every sub-team. People in a division also see the parent team. People in an event crew see only that crew.
-- Approvers (QA head, QA organiser, secretary, faculty coordinator) and admins are set by an admin in Profile, "Add an approver".
+- Approvers (QA head, QA organiser, secretary, faculty coordinator) and admins are set by an admin in You, "Approvers".
 - These rules live in the database (`supabase/migrations`), so a modified app can't get around them.
 
 ## Accounts
 
-There is no open sign-up. Someone above you adds your name and email, and the app gives them a one-time code to pass on. You enter it with your email and choose a password. Forgotten passwords work the same way with a one-day reset code. No email service is needed.
+There is no open sign-up. Someone above you adds your name and email, and the app gives them a one-time code to pass on. "Copy code" copies the code alone; "Share as a message" sends it with instructions. You enter it with your email and choose a password. The code lasts 14 days. Until it is used, the person is listed under "Waiting to join", where the code can be replaced or cancelled.
+
+Someone who already has a login needs no code: they are added at once and told. Forgotten passwords work with a one-day reset code. No email service is needed.
+
+## Reminders
+
+The person picks how long before a meeting they want to know: 10, 15 or 30 minutes, 1 hour, or never. Saying "Can't make it" also stops the reminder.
+
+| | Android | iPhone |
+|---|---|---|
+| Before a meeting | A live countdown with a time bar, the place, what to bring, and a Join button. Also in the status bar on Android 16 and later | A notification at the chosen time, and one when it starts |
+| Something new while the app is closed | Checked about every 15 minutes | Checked when iOS allows, often less |
+| Works with the app closed | Yes | Yes |
+
+The phone does this by itself (`Countdown.kt` and `Phone.swift`), from what the app last handed it. The background check uses a key that can only read that person's news, never their login. Signing out or changing the password stops it.
+
+- An iPhone app can only start a live countdown from a closed state through Apple's push service, which needs the paid developer account.
+- Samsung puts apps that are rarely opened to sleep, which delays the checks. Settings, Battery, Background usage limits, "Never sleeping apps" prevents it.
+- For Google Play, the exact alarm permission (`USE_EXACT_ALARM`) has to be declared as "calendar or alarm" use.
 
 ## Approval steps
 
@@ -47,6 +67,8 @@ python3 tests/demo_data.py        # made-up people, all with password123
 flutter run --dart-define-from-file=env/local.json
 ```
 
+To see the app with made-up data and no database: `flutter run -t test/demo_app.dart --dart-define=STARTS=9`, where 9 is the minutes until the next meeting.
+
 On an Android device or emulator, run `adb reverse tcp:57321 tcp:57321` first. Sign in as `organiser@demo.local`, `head@demo.local`, `member@demo.local`, `volunteer@demo.local` or `faculty@demo.local`. `supabase stop` shuts the database down and keeps its data; `supabase db reset` wipes it.
 
 If `env/local.json` stops working, copy `PUBLISHABLE_KEY` from `supabase status -o env` into it.
@@ -54,12 +76,22 @@ If `env/local.json` stops working, copy `PUBLISHABLE_KEY` from `supabase status 
 ## Tests
 
 ```bash
+flutter test                      # everyday use, on made-up data. Seconds, needs nothing running
+flutter test test/shots.dart      # every screen, dark and light, as pictures in build/shots
 python3 tests/backend_test.py     # permissions and approval rules, through the real API
 flutter drive --driver=test_driver/integration_test.dart --target=integration_test/app_test.dart \
   -d <device> --dart-define-from-file=env/local.json   # drives the app; screenshots go to build/shots
 ```
 
-Both need the local database running. The second also needs the demo data. Run one device at a time: a simulator, an emulator and Docker together will max out a laptop.
+The last two need the local database running. Give the backend test a fresh one (`supabase db reset`); the last one needs the demo data. Run one device at a time: a simulator, an emulator and Docker together will max out a laptop.
+
+## The look
+
+The Aaruush mark is a rising sun, so colour means time of day. The horizon on Today runs from midnight to midnight with the sun at the present; on a meeting it is the wait until the start. Every colour of a meeting or pass comes from `Grade.at(time)` in `lib/brand.dart`.
+
+- `tool/art.sh` draws the launcher icons, launch screens and status bar icon from the same painter
+- `tool/icons.py` builds the icon font and `lib/icons.dart` from the Lucide icons it lists
+- Times are always written as 5:00 PM, in the app, the notifications and the database texts
 
 ## The online version
 
@@ -79,6 +111,6 @@ It runs on the Supabase project `aaruush-crew` (Mumbai, free plan).
 
 ## Not built yet
 
-- Push notifications when the app is closed (needs Firebase, and the Apple account for iPhone). For now they show inside the app.
+- Instant push notifications with the app closed. They need Firebase, and the Apple account for iPhone. Until then news arrives with the next background check.
 - A link to the LP App. An approval here does not reach the warden, so it isn't a valid hostel pass until that is connected.
-- Editing your own name, attendance, and deleting your account in the app, which the App Store requires.
+- Attendance, and deleting your account in the app, which the App Store requires.
