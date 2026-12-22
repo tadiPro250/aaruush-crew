@@ -124,19 +124,20 @@ final class Phone: NSObject, UNUserNotificationCenterDelegate {
     for m in meetings {
       guard lead > 0, let id = m["id"] as? String, let title = m["title"] as? String, let ms = m["starts"] as? Double else { continue }
       let starts = Date(timeIntervalSince1970: ms / 1000), place = m["where"] as? String ?? "", bring = m["bring"] as? [String] ?? []
-      let list = bring.isEmpty ? nil : "Bring: " + bring.joined(separator: ", ")
-      let soon = [[clock.string(from: starts), place].filter { !$0.isEmpty }.joined(separator: ", "), list]
-      for (name, at, heading, lines) in [
-        ("soon", starts.addingTimeInterval(-Double(lead)), "In \(lead == 3600 ? "1 hour" : "\(lead / 60) minutes")", soon),
-        ("now", starts, "Starting now", [place.isEmpty ? nil : place, list]),
-      ] {
-        let key = "meeting:\(id):\(Int(ms)):\(name)"
+      let when = [clock.string(from: starts), place].filter { !$0.isEmpty }.joined(separator: ", ")
+      let list = bring.isEmpty ? "" : "Bring: " + bring.joined(separator: ", ")
+      let reminders: [(name: String, at: Date, heading: String, lines: [String])] = [
+        ("soon", starts.addingTimeInterval(-Double(lead)), "In \(lead == 3600 ? "1 hour" : "\(lead / 60) minutes")", [when, list]),
+        ("now", starts, "Starting now", [place, list]),
+      ]
+      for r in reminders {
+        let key = "meeting:\(id):\(Int(ms)):\(r.name)"
         valid.insert(key)
-        guard at > now else { continue }
-        let c = content(title, lines.compactMap { $0 }.joined(separator: "\n"), "meeting", id)
-        c.subtitle = heading
+        guard r.at > now else { continue }
+        let c = content(title, r.lines.filter { !$0.isEmpty }.joined(separator: "\n"), "meeting", id)
+        c.subtitle = r.heading
         c.threadIdentifier = id
-        center.add(UNNotificationRequest(identifier: key, content: c, trigger: UNTimeIntervalNotificationTrigger(timeInterval: at.timeIntervalSince(now), repeats: false)))
+        center.add(UNNotificationRequest(identifier: key, content: c, trigger: UNTimeIntervalNotificationTrigger(timeInterval: r.at.timeIntervalSince(now), repeats: false)))
       }
     }
     takeDown { $0.hasPrefix("meeting:") && !valid.contains($0) }
