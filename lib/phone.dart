@@ -30,10 +30,19 @@ abstract final class Phone {
 
   /// Hands over what is coming up. The phone then counts down on its own, even with the app closed,
   /// and uses [token] to check for new meetings in the background.
-  static Future<void> sync({required List<Meeting> meetings, required String Function(Meeting) teamName, required int lead, required int lastNote, String? token}) =>
+  static Future<void> sync({
+    required List<Meeting> meetings,
+    required String Function(Meeting) teamName,
+    required List<String> Function(Meeting) toBring,
+    required int lead,
+    required int lastNote,
+    required int unread,
+    String? token,
+  }) =>
       _call('sync', jsonEncode({
         'lead': lead,
         'lastNote': lastNote,
+        'unread': unread,
         'token': token,
         'url': supabaseUrl,
         'key': supabaseKey,
@@ -47,7 +56,7 @@ abstract final class Phone {
               'link': m.link?.toString(),
               'starts': m.starts.millisecondsSinceEpoch,
               'ends': m.ends.millisecondsSinceEpoch,
-              'bring': m.bring,
+              'bring': toBring(m),
             },
         ],
       }));

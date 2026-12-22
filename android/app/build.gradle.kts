@@ -61,3 +61,7 @@ kotlin {
 flutter {
     source = "../.."
 }
+
+dependencies {
+    implementation("androidx.core:core:1.17.0") // the first with ProgressStyle, for the countdown bar
+}

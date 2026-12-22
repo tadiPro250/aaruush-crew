@@ -57,6 +57,7 @@ class _GateState extends State<Gate> with WidgetsBindingObserver {
     WidgetsBinding.instance.addObserver(this);
     session.onNews = (n) => say(n.title, detail: n.body, icon: noteIcons[n.kind], onAction: () => openRef(n.kind, n.refId));
     _sub;
+    if (auth.currentUser == null) Phone.clear(); // signed out while the app was closed
     _sync();
     Phone.onTap(_tapped);
   }

@@ -62,6 +62,7 @@ class Session extends GetxService {
   RealtimeChannel? _channel;
   Timer? _soon;
   int _run = 0;
+  bool _registered = false;
 
   String get me => _db.auth.currentUser!.id;
   bool get isAdmin => offices.contains(Office.admin);
@@ -90,13 +91,8 @@ class Session extends GetxService {
   }
 
   Future<void> signOut() async {
-    final prefs = await SharedPreferences.getInstance();
-    final token = prefs.getString('device');
-    await Phone.clear();
-    if (token != null) {
-      await prefs.remove('device');
-      await _db.rpc('forget_device', params: {'p_token': token}).timeout(const Duration(seconds: 4)).catchError((_) {});
-    }
+    final token = (await SharedPreferences.getInstance()).getString('device');
+    if (token != null) await _db.rpc('forget_device', params: {'p_token': token}).timeout(const Duration(seconds: 4)).catchError((_) {});
     await _db.auth.signOut();
   }
 
@@ -131,6 +127,10 @@ class Session extends GetxService {
   Future<void> stop() async {
     _soon?.cancel();
     _run++;
+    // However the login ended, this phone must stop showing its reminders.
+    _registered = false;
+    await Phone.clear();
+    await (await SharedPreferences.getInstance()).remove('device');
     final old = _channel;
     _channel = null;
     if (old != null) await _db.removeChannel(old);
@@ -211,21 +211,25 @@ class Session extends GetxService {
     final prefs = await SharedPreferences.getInstance();
     lead.value = prefs.getInt('lead') ?? 30;
     var token = prefs.getString('device');
-    if (token == null) {
+    if (token == null || !_registered) {
       final r = Random.secure();
-      final fresh = [for (var i = 0; i < 32; i++) r.nextInt(256).toRadixString(16).padLeft(2, '0')].join();
+      token ??= [for (var i = 0; i < 32; i++) r.nextInt(256).toRadixString(16).padLeft(2, '0')].join();
       try {
-        await _db.rpc('register_device', params: {'p_token': fresh});
-        await prefs.setString('device', token = fresh);
+        // Once per start, in case the server has forgotten this phone, for example after a new password.
+        await _db.rpc('register_device', params: {'p_token': token});
+        await prefs.setString('device', token);
+        _registered = true;
       } catch (_) {
-        // Reminders still work for what is loaded; background checks start once this succeeds.
+        token = null; // reminders still work for what is loaded; background checks start once this succeeds
       }
     }
     await Phone.sync(
         meetings: upcoming.where((m) => m.starts.difference(clock()).inDays < 8).take(20).toList(),
         teamName: (m) => team(m.teamId)?.name ?? '',
+        toBring: (m) => m.bring.where((b) => !(prepared[m.id]?.contains(b) ?? false)).toList(),
         lead: lead.value,
         lastNote: notes.fold(0, (a, n) => max(a, n.id)),
+        unread: unreadNotes,
         token: token);
   }
 
@@ -272,6 +276,7 @@ class Session extends GetxService {
     await _db.from('notifications').update({'read': true}).eq('read', false);
     final rows = await _db.from('notifications').select().order('created_at').limit(60);
     notes.value = [for (final n in rows) Note(n)];
+    unawaited(syncPhone()); // takes the ones just read out of the phone's own list
   }
 
   // ───────── meetings ─────────
@@ -288,6 +293,7 @@ class Session extends GetxService {
       done
           ? await _db.from('meeting_prep').upsert({'meeting_id': m.id, 'item': item}, ignoreDuplicates: true)
           : await _db.from('meeting_prep').delete().eq('meeting_id', m.id).eq('item', item);
+      unawaited(syncPhone());
     } catch (_) {
       show(!done);
       rethrow;

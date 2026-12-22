@@ -113,6 +113,8 @@ ok([(x["title"], x["link"], x["bring"], x["where"], x["team"]) for x in n["meeti
    f"meetings ahead, without the declined one: {n['meetings']}")
 ok(abs(n["meetings"][0]["starts"] / 1000 - time.time() - 30 * 3600) < 60, "start time in milliseconds")
 ok(news(since=n["last"])["notes"] == [], "nothing twice")
+tick(vol)
+ok(news()["meetings"][0]["bring"] == [], "only what is still to be packed")
 vol.patch("notifications?read=eq.false", read=True)
 ok(news()["notes"] == [], "what was read in the app is not repeated")
 head.patch(f"meetings?id=eq.{night}", place="javascript:alert(1)//a.b")

@@ -62,7 +62,8 @@ create function forget_device(p_token text) returns void language sql security d
   delete from public.devices where token_hash = public.token_hash(p_token) and profile_id = auth.uid()
 $$;
 
--- Unread notifications after p_since, and this person's meetings for the next 8 days. Null means the key is not known.
+-- Unread notifications after p_since, and this person's meetings for the next 8 days, each with what they still have
+-- to bring. Null means the key is not known.
 create function news(p_token text, p_since bigint default 0) returns jsonb
 language plpgsql stable security definer set search_path = '' as $$
 declare who uuid;
@@ -72,7 +73,7 @@ begin
   return jsonb_build_object(
     'last', (select coalesce(max(id), 0) from public.notifications where profile_id = who),
     'notes', (select coalesce(jsonb_agg(to_jsonb(n) order by n.id), '[]') from (
-      select id, title, body, kind, ref_id as ref from public.notifications
+      select id, title, body, kind, ref_id as ref, (extract(epoch from created_at) * 1000)::bigint as at from public.notifications
       where profile_id = who and id > p_since and not read order by id desc limit 10) n),
     'meetings', (select coalesce(jsonb_agg(to_jsonb(x) order by x.starts), '[]') from (
       select m.id, m.title, t.name as team, case when m.online then 'Online' else m.place end as "where",
@@ -80,7 +81,9 @@ begin
              when m.online and trim(m.place) ~* '^[^\s/:@]+\.[^\s]+$' then 'https://' || trim(m.place) end as link,
         (extract(epoch from m.starts_at) * 1000)::bigint as starts,
         (extract(epoch from m.ends_at) * 1000)::bigint as ends,
-        m.prerequisites as bring
+        array(select b.item from unnest(m.prerequisites) with ordinality b(item, n)
+              where not exists (select 1 from public.meeting_prep d where d.meeting_id = m.id and d.profile_id = who and d.item = b.item)
+              order by b.n) as bring
       from public.meetings m join public.teams t on t.id = m.team_id
       left join public.rsvps r on r.meeting_id = m.id and r.profile_id = who
       where not m.cancelled and m.ends_at > now() and m.starts_at < now() + interval '8 days'

@@ -190,7 +190,8 @@ class SkyPainter extends CustomPainter {
       this.below = 0,
       this.rise = 1,
       this.pulse,
-      this.markWidth = 46});
+      this.markWidth = 46,
+      this.trueColors = false});
   final Grade grade;
   final Color ground, labelColor;
   final double? at, pulse;
@@ -208,6 +209,9 @@ class SkyPainter extends CustomPainter {
   /// How far the horizon curves, and how much ground shows under its highest point besides that.
   final double sag, below;
   final double rise, markWidth;
+
+  /// The mark in its own colours, whatever the sky.
+  final bool trueColors;
 
   static final _stars = () {
     final r = math.Random(26);
@@ -307,7 +311,7 @@ class SkyPainter extends CustomPainter {
         ..rotate(math.asin(dx / radius))
         ..scale(k)
         ..translate(-_center.dx, -markHeight - 1 / k);
-      paintMark(canvas, rise: rise, pulse: pulse, tint: cream, mix: 1 - grade.stars);
+      paintMark(canvas, rise: rise, pulse: pulse, tint: cream, mix: trueColors ? 0 : 1 - grade.stars);
       canvas.restore();
     }
   }
