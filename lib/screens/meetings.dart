@@ -192,7 +192,7 @@ class MeetingScreen extends StatelessWidget {
         final going = [for (final r in m.rsvps.values) if (r.going) r.name], cant = [for (final r in m.rsvps.values) if (!r.going) r.name];
         return Scaffold(
           body: AnnotatedRegion(
-            value: SystemUiOverlayStyle.light,
+            value: bars(context, sky: true),
             child: Refresh(
               offset: MediaQuery.paddingOf(context).top,
               child: CustomScrollView(physics: const AlwaysScrollableScrollPhysics(), slivers: [
@@ -212,10 +212,9 @@ class MeetingScreen extends StatelessWidget {
                       Heading('Bring or prepare', trailing: Muted('${session.prepared[m.id]?.where(m.bring.contains).length ?? 0} of ${m.bring.length} ready')),
                       BringList(m),
                     ],
-                    const Heading('Agenda'),
-                    if (m.agenda.isEmpty)
-                      const Empty('No agenda yet.', icon: Ic.listChecks)
-                    else
+                    if (m.agenda.isNotEmpty || !m.over) const Heading('Agenda'),
+                    if (m.agenda.isEmpty && !m.over) const Empty('No agenda yet.', icon: Ic.listChecks),
+                    if (m.agenda.isNotEmpty)
                       Group(children: [
                         for (final (i, a) in m.agenda.indexed)
                           Padding(
@@ -270,7 +269,7 @@ class MeetingScreen extends StatelessWidget {
             labels: labels,
             labelColor: context.colors.onSurfaceVariant,
             sag: 26 * t,
-            below: 30 * t,
+            below: 4 + 26 * t,
             markWidth: 22 + 30 * t),
         compact: Row(children: [
           Expanded(child: Text(m.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: T.strong)),
@@ -387,7 +386,7 @@ class _MeetingFormState extends State<MeetingForm> {
         }));
     if (!ok) return;
     close();
-    say(e == null ? 'Scheduled for ${fmtWhen(starts)}' : 'Changes saved', detail: '${team.name} has been told.', icon: Ic.calendar);
+    say(e == null ? 'Scheduled for ${inline(fmtWhen(starts))}' : 'Changes saved', detail: '${team.name} has been told.', icon: Ic.calendar);
   }
 
   @override
@@ -414,7 +413,7 @@ class _MeetingFormState extends State<MeetingForm> {
           Labelled(
               'How long',
               Wrap(spacing: 8, runSpacing: 8, children: [
-                for (final m in {15, 30, 45, 60, 90, 120, minutes}.toList()..sort())
+                for (final m in {15, 30, 45, 60, 90, 120, 180, 240, minutes}.toList()..sort())
                   Pill(fmtSpan(Duration(minutes: m)), on: m == minutes, onTap: () => setState(() => minutes = m)),
               ])),
           Labelled('Where', Segments<bool>(options: const {false: 'In person', true: 'Online'}, value: online, onChanged: (v) => setState(() => online = v))),
@@ -426,7 +425,7 @@ class _MeetingFormState extends State<MeetingForm> {
               correct: !online,
               caps: online ? TextCapitalization.none : TextCapitalization.words,
               last: true),
-          Labelled('Bring or prepare', hint: 'Shown to everyone, and in their reminder before it starts.', LinesField(initial: bring, onChanged: (v) => bring = v, hint: 'Laptop, parts list, designs')),
+          Labelled('Bring or prepare', hint: 'A laptop, drawings, a report to read. Everyone sees these in their reminder too.', LinesField(initial: bring, onChanged: (v) => bring = v, hint: 'Add an item')),
           Labelled('Agenda', LinesField(initial: agenda, onChanged: (v) => agenda = v, hint: 'Add a point', numbered: true)),
           const SizedBox(height: 12),
         ]),

@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
 import '../brand.dart';
 import '../icons.dart';
@@ -67,7 +66,7 @@ class _LoginScreenState extends State<LoginScreen> with SingleTickerProviderStat
     final side = ((size.width - 440) / 2).clamp(24.0, double.infinity);
     return Scaffold(
       body: AnnotatedRegion(
-        value: SystemUiOverlayStyle.light,
+        value: bars(context, sky: true),
         child: Column(children: [
           AnimatedContainer(
             duration: context.motion(360),

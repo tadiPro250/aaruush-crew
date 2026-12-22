@@ -35,6 +35,7 @@ class CrewApp extends StatelessWidget {
         theme: appTheme(Brightness.light),
         darkTheme: appTheme(Brightness.dark),
         themeMode: session.look.value,
+        builder: (context, child) => AnnotatedRegion(value: bars(context), child: child!),
         home: home,
       ));
 }

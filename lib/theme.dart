@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 /// Brand colours, sampled from the official Aaruush mark and the '26 site.
 const orange = Color(0xFFF26722);
@@ -35,6 +36,19 @@ extension Look on BuildContext {
 
   /// Zero when the phone asks for less motion.
   Duration motion(int ms) => MediaQuery.disableAnimationsOf(this) ? Duration.zero : Duration(milliseconds: ms);
+}
+
+/// Status and navigation bar icons that can be read: light ones over a sky, otherwise whatever the theme needs.
+/// A page that sets nothing would keep the icons of the page before it.
+SystemUiOverlayStyle bars(BuildContext context, {bool sky = false}) {
+  final top = sky || context.dark;
+  return SystemUiOverlayStyle(
+    statusBarColor: Colors.transparent,
+    statusBarIconBrightness: top ? Brightness.light : Brightness.dark,
+    statusBarBrightness: top ? Brightness.dark : Brightness.light, // iPhones ask about the background instead
+    systemNavigationBarColor: Colors.transparent,
+    systemNavigationBarIconBrightness: context.dark ? Brightness.light : Brightness.dark,
+  );
 }
 
 const _tabular = [FontFeature.tabularFigures()];

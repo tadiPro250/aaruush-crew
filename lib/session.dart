@@ -93,7 +93,11 @@ class Session extends GetxService {
   Future<void> signOut() async {
     final token = (await SharedPreferences.getInstance()).getString('device');
     if (token != null) await _db.rpc('forget_device', params: {'p_token': token}).timeout(const Duration(seconds: 4)).catchError((_) {});
-    await _db.auth.signOut();
+    try {
+      await _db.auth.signOut();
+    } on AuthException {
+      // Offline, most likely. The login is already gone from this phone.
+    }
   }
 
   // ───────── loading ─────────

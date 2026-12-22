@@ -37,10 +37,6 @@ class LiveDemo extends DemoSession {
   }
 
   @override
-  Future<void> syncPhone() => Phone.sync(
-      meetings: upcoming, teamName: (m) => team(m.teamId)!.name, toBring: (m) => m.bring.where((b) => !(prepared[m.id]?.contains(b) ?? false)).toList(), lead: lead.value, lastNote: 0, unread: 2);
-
-  @override
   Future<void> setPrepared(Meeting m, String item, bool done) async {
     await super.setPrepared(m, item, done);
     await syncPhone();

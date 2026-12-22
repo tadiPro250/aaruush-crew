@@ -1218,14 +1218,21 @@ class _CodeSheet extends StatefulWidget {
 
 class _CodeSheetState extends State<_CodeSheet> {
   bool copied = false;
+  Timer? again;
+
+  @override
+  void dispose() {
+    again?.cancel();
+    super.dispose();
+  }
 
   Future<void> copy() async {
     await Clipboard.setData(ClipboardData(text: widget.code));
     HapticFeedback.lightImpact();
     if (!mounted) return;
     setState(() => copied = true);
-    await Future.delayed(const Duration(seconds: 2));
-    if (mounted) setState(() => copied = false);
+    again?.cancel();
+    again = Timer(const Duration(seconds: 2), () => setState(() => copied = false));
   }
 
   @override

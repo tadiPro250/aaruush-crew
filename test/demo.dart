@@ -33,6 +33,9 @@ class DemoSession extends Session {
   final calls = <String>[];
   bool fail = false;
 
+  /// What adding a person gives back. Null: they already have a login.
+  String? code = 'K7QMW2XA';
+
   @override
   String get me => 'me';
 
@@ -146,7 +149,15 @@ class DemoSession extends Session {
   @override
   Future<void> refreshTeams() async {}
   @override
-  Future<void> syncPhone() async {}
+  Future<void> signIn(String email, String password) => _write('signIn $email $password');
+  @override
+  Future<bool> join(String email, String password, String code) async {
+    await _write('join $email $password $code');
+    return true;
+  }
+
+  @override
+  Future<void> resetPassword(String email, String password, String code) => _write('reset $email $password $code');
   @override
   Future<void> markNotesRead() => _write('read');
   @override
@@ -178,7 +189,7 @@ class DemoSession extends Session {
   @override
   Future<String?> addPerson(String email, String name, {String? teamId, Role? role, Office? office}) async {
     await _write('add $email $name ${role?.name ?? office?.name}');
-    return 'K7QMW2XA';
+    return code;
   }
 
   @override

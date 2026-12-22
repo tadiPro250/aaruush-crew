@@ -45,7 +45,7 @@ class _TodayTabState extends State<TodayTab> with SingleTickerProviderStateMixin
   Widget build(BuildContext context) {
     final side = Body.side(context);
     return AnnotatedRegion(
-      value: SystemUiOverlayStyle.light,
+      value: bars(context, sky: true),
       child: Refresh(
         offset: MediaQuery.paddingOf(context).top,
         child: CustomScrollView(physics: const AlwaysScrollableScrollPhysics(), slivers: [
@@ -112,7 +112,7 @@ class _TodayTabState extends State<TodayTab> with SingleTickerProviderStateMixin
                 labels: const [(.25, '6 AM'), (.5, '12 PM'), (.75, '6 PM')],
                 labelColor: context.colors.onSurfaceVariant,
                 sag: 26 * o,
-                below: 28 * o,
+                below: 4 + 24 * o,
                 markWidth: 22 + 28 * o),
             compact: Row(children: [
               Expanded(child: Text(next?.title ?? greeting, maxLines: 1, overflow: TextOverflow.ellipsis, style: T.strong)),

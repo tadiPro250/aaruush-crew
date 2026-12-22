@@ -119,8 +119,8 @@ final class Phone: NSObject, UNUserNotificationCenterDelegate {
     let lead = (s["lead"] as? Int ?? 30) * 60, now = Date()
     var valid = Set<String>()
     let clock = DateFormatter()
-    clock.dateStyle = .none
-    clock.timeStyle = .short
+    clock.locale = Locale(identifier: "en_US_POSIX")
+    clock.dateFormat = "h:mm a"  // as the app writes it
     for m in meetings {
       guard lead > 0, let id = m["id"] as? String, let title = m["title"] as? String, let ms = m["starts"] as? Double else { continue }
       let starts = Date(timeIntervalSince1970: ms / 1000), place = m["where"] as? String ?? "", bring = m["bring"] as? [String] ?? []

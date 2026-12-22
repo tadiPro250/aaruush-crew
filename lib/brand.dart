@@ -299,7 +299,7 @@ class SkyPainter extends CustomPainter {
         final o = rim(place(t));
         if (t > 0 && t < 1) canvas.drawLine(o.translate(0, 4), o.translate(0, 8), stroke(1.5)..color = labelColor.withValues(alpha: .5 * fade));
         final p = TextPainter(text: TextSpan(text: words, style: T.tiny.copyWith(fontFamily: 'Montserrat', color: labelColor.withValues(alpha: fade))), textDirection: TextDirection.ltr)..layout();
-        p.paint(canvas, Offset((o.dx - p.width / 2).clamp(16, w - p.width - 16), math.min(o.dy + 12, s.height - p.height)));
+        p.paint(canvas, Offset((o.dx - p.width / 2).clamp(20, w - p.width - 20), math.min(o.dy + 12, s.height - p.height)));
         p.dispose();
       }
     }

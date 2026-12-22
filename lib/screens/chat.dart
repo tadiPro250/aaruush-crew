@@ -90,6 +90,20 @@ class _ChatViewState extends State<ChatView> with AutomaticKeepAliveClientMixin 
     }
   }
 
+  void unsent(_Sending s) {
+    HapticFeedback.mediumImpact();
+    actions('Not sent', detail: s.body, [
+      Line('Copy text', icon: Ic.copy, onTap: () {
+        close();
+        copy(s.body, 'Message');
+      }),
+      Line('Remove', icon: Ic.trash2, color: context.tones.bad, onTap: () {
+        close();
+        setState(() => sending.remove(s));
+      }),
+    ]);
+  }
+
   void menu(Message m) {
     HapticFeedback.mediumImpact();
     actions(m.sender, detail: m.body.length > 120 ? '${m.body.substring(0, 120)}…' : m.body, [
@@ -122,7 +136,7 @@ class _ChatViewState extends State<ChatView> with AutomaticKeepAliveClientMixin 
         ),
         child: Wrap(alignment: WrapAlignment.end, crossAxisAlignment: WrapCrossAlignment.end, spacing: 10, children: [
           Linked(body, style: T.body.copyWith(color: fg, height: 1.38), link: mine ? night : context.tones.accentText),
-          Text(s == null ? fmtTime(at) : s.failed ? 'Not sent' : 'Sending', style: T.tiny.copyWith(fontWeight: FontWeight.w500, height: 1.7, color: fg.withValues(alpha: mine ? .78 : .62))),
+          Text(s == null ? fmtTime(at) : s.failed ? 'Not sent. Tap to try again' : 'Sending', style: T.tiny.copyWith(fontWeight: FontWeight.w500, height: 1.7, color: fg.withValues(alpha: mine ? .78 : .62))),
         ]),
       ),
     );
@@ -158,7 +172,8 @@ class _ChatViewState extends State<ChatView> with AutomaticKeepAliveClientMixin 
                             alignment: Alignment.centerRight,
                             child: Padding(
                               padding: const EdgeInsets.only(top: 3),
-                              child: GestureDetector(onTap: s.failed ? () => send(s) : null, child: _bubble(s.body, s.at, mine: true, first: true, last: true, s: s)),
+                              child: GestureDetector(
+                                  onTap: s.failed ? () => send(s) : null, onLongPress: s.failed ? () => unsent(s) : null, child: _bubble(s.body, s.at, mine: true, first: true, last: true, s: s)),
                             ),
                           ),
                         );

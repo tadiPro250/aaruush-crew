@@ -17,7 +17,6 @@ import android.content.Intent
 import android.content.res.Configuration
 import android.net.Uri
 import android.os.Build
-import android.text.format.DateFormat
 import androidx.core.app.NotificationChannelCompat
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationCompat.ProgressStyle
@@ -28,7 +27,9 @@ import org.json.JSONException
 import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
+import java.text.SimpleDateFormat
 import java.util.Date
+import java.util.Locale
 import kotlin.concurrent.thread
 
 private const val WAKE = "crew.WAKE" // a countdown starts, turns into "started", or ends
@@ -116,7 +117,7 @@ object Crew {
 
     private fun show(c: Context, m: Meeting, lead: Long, now: Long) {
         val started = now >= m.starts
-        val time = DateFormat.getTimeFormat(c).format(Date(m.starts))
+        val time = SimpleDateFormat("h:mm a", Locale.ENGLISH).format(Date(m.starts)) // as the app writes it
         val whereAndWhen = (if (started) "Started at $time" else time) + if (m.where.isBlank()) "" else ", ${m.where}"
         // Android gives the main text two lines, so it goes to what to bring, and time and place move up beside the title.
         val bring = m.bring.isNotEmpty()
