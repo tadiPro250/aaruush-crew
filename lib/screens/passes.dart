@@ -30,8 +30,8 @@ class PassTicket extends StatelessWidget {
     final reached = p.status == 'approved' ? flow.length : p.stage == null ? 0 : flow.indexOf(p.stage!);
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
-      child: ClipPath(
-        clipper: _TicketShape(),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(12),
         child: Material(
           color: bg,
           child: InkWell(
@@ -54,7 +54,7 @@ class PassTicket extends StatelessWidget {
                     if (onSelect != null) Checkbox(value: selected, semanticLabel: 'Select ${p.name}', onChanged: (v) => onSelect!(v!)),
                   ]),
                 ),
-                SizedBox(height: 1, child: CustomPaint(painter: _Perforation(fg.withValues(alpha: .35)))),
+                SizedBox(height: 1, child: CustomPaint(painter: _Perforation(fg.withValues(alpha: .35), c.surface))),
                 Padding(
                   padding: const EdgeInsets.fromLTRB(20, 12, 20, 14),
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -86,35 +86,24 @@ class PassTicket extends StatelessWidget {
   }
 }
 
-/// Rounded card with a notch bitten out of each side where the stub starts.
-class _TicketShape extends CustomClipper<Path> {
-  @override
-  Path getClip(Size s) {
-    return Path.combine(
-        PathOperation.difference,
-        Path()..addRRect(RRect.fromRectAndRadius(Offset.zero & s, const Radius.circular(12))),
-        Path()
-          ..addOval(Rect.fromCircle(center: const Offset(0, 20), radius: 7))
-          ..addOval(Rect.fromCircle(center: Offset(s.width, 20), radius: 7)));
-  }
-
-  @override
-  bool shouldReclip(_) => false;
-}
-
+/// Dashed tear line with a notch bitten out of each edge.
 class _Perforation extends CustomPainter {
-  _Perforation(this.color);
-  final Color color;
+  _Perforation(this.color, this.behind);
+  final Color color, behind;
   @override
   void paint(Canvas canvas, Size s) {
     final p = Paint()..color = color;
     for (double x = 16; x < s.width - 16; x += 8) {
       canvas.drawRect(Rect.fromLTWH(x, 0, 4, 1), p);
     }
+    final hole = Paint()..color = behind;
+    canvas
+      ..drawCircle(Offset.zero, 8, hole)
+      ..drawCircle(Offset(s.width, 0), 8, hole);
   }
 
   @override
-  bool shouldRepaint(_Perforation old) => old.color != color;
+  bool shouldRepaint(_Perforation old) => old.color != color || old.behind != behind;
 }
 
 class PassesTab extends StatelessWidget {

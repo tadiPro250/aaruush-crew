@@ -552,7 +552,7 @@ grant select on profiles, profile_details, teams, memberships, offices, meetings
 grant update (reg_no, phone, hostel, room) on profile_details to authenticated;
 grant insert (team_id, title, online, place, starts_at, ends_at, agenda) on meetings to authenticated;
 grant update (title, online, place, starts_at, ends_at, agenda, cancelled) on meetings to authenticated;
-grant insert (meeting_id, going), update (going) on rsvps to authenticated;
+grant insert (meeting_id, profile_id, going), update (meeting_id, profile_id, going) on rsvps to authenticated; -- upsert sets every column
 grant insert (team_id, body), delete on messages to authenticated;
 grant delete on tasks to authenticated;
 grant update (read) on notifications to authenticated;
@@ -570,7 +570,8 @@ create policy u on meetings for update to authenticated using (my_role(team_id) 
 create policy r on rsvps for select to authenticated using (exists (select 1 from meetings m where m.id = meeting_id));
 create policy i on rsvps for insert to authenticated
   with check (profile_id = (select auth.uid()) and exists (select 1 from meetings m where m.id = meeting_id));
-create policy u on rsvps for update to authenticated using (profile_id = (select auth.uid()));
+create policy u on rsvps for update to authenticated using (profile_id = (select auth.uid()))
+  with check (profile_id = (select auth.uid()) and exists (select 1 from meetings m where m.id = meeting_id));
 create policy r on tasks for select to authenticated using (my_role(team_id) is not null);
 create policy d on tasks for delete to authenticated using (my_role(team_id) >= 'head');
 create policy r on task_assignees for select to authenticated using (exists (select 1 from tasks t where t.id = task_id));

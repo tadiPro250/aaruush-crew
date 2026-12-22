@@ -5,6 +5,10 @@ const orange = Color(0xFFEF6522);
 const ink = Color(0xFF121110);
 const cream = Color(0xFFEFE9E0);
 
+/// Brand orange is too pale to read as small text on a light background, so text uses this.
+Color accentText(BuildContext c) => _accent(Theme.of(c).brightness);
+Color _accent(Brightness b) => b == Brightness.dark ? const Color(0xFFFF8A52) : const Color(0xFFB5420E);
+
 ThemeData appTheme(Brightness b) {
   final dark = b == Brightness.dark;
   final scheme = ColorScheme.fromSeed(seedColor: orange, brightness: b).copyWith(
@@ -42,6 +46,8 @@ ThemeData appTheme(Brightness b) {
         textStyle: const TextStyle(fontFamily: 'Montserrat', fontWeight: FontWeight.w700, fontSize: 15),
       ),
     ),
+    textButtonTheme: TextButtonThemeData(style: TextButton.styleFrom(foregroundColor: _accent(b))),
+    tabBarTheme: TabBarThemeData(labelColor: _accent(b), indicatorColor: orange),
     snackBarTheme: const SnackBarThemeData(behavior: SnackBarBehavior.floating),
     dividerTheme: DividerThemeData(color: scheme.outlineVariant, space: 1),
   );

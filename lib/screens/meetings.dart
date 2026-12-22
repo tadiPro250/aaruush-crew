@@ -77,7 +77,7 @@ class MeetingScreen extends StatelessWidget {
             const SizedBox(height: 6),
             Muted(team?.name ?? ''),
             const SizedBox(height: 18),
-            if (m.cancelled) const Text('Cancelled', style: TextStyle(color: orange, fontWeight: FontWeight.w700)),
+            if (m.cancelled) Text('Cancelled', style: TextStyle(color: accentText(context), fontWeight: FontWeight.w700)),
             Text('${fmtDay(m.starts)}, ${fmtTime(m.starts)} to ${fmtTime(m.ends)}', style: const TextStyle(fontWeight: FontWeight.w600)),
             const SizedBox(height: 4),
             Text(m.online ? 'Online' : m.place),
@@ -89,7 +89,7 @@ class MeetingScreen extends StatelessWidget {
               Padding(
                 padding: const EdgeInsets.symmetric(vertical: 7),
                 child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  SizedBox(width: 28, child: Text('${i + 1}', style: const TextStyle(color: orange, fontWeight: FontWeight.w800))),
+                  SizedBox(width: 28, child: Text('${i + 1}', style: TextStyle(color: accentText(context), fontWeight: FontWeight.w800))),
                   Expanded(child: Text(a, style: const TextStyle(height: 1.4))),
                 ]),
               ),

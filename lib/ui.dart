@@ -95,7 +95,7 @@ class Muted extends StatelessWidget {
   Widget build(BuildContext context) => Text(text,
       maxLines: lines,
       overflow: lines == null ? null : TextOverflow.ellipsis,
-      style: TextStyle(fontSize: size, height: 1.4, color: Theme.of(context).colorScheme.onSurfaceVariant));
+      style: TextStyle(fontSize: size, height: 1.4, fontWeight: FontWeight.w500, color: Theme.of(context).colorScheme.onSurfaceVariant));
 }
 
 class Empty extends StatelessWidget {
