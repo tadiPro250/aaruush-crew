@@ -248,19 +248,20 @@ void main() {
     openMeeting() => open(MeetingScreen(meeting.id));
     openMeeting();
     await rest(1500);
-    await see(find.text('1 going'));
+    await down(find.text('1 going'));
     await tap(find.byIcon(Ic.ellipsis));
     await tap(find.text('Cancel meeting'));
     await see(find.text('Cancel this meeting?'));
     await tap(button('Cancel meeting'));
     await see(find.textContaining('Cancelled. '));
+    await rest(4000);
     await back();
     await signOut();
 
     // ───────── and the new person hears about both ─────────
     await signIn(email);
     await tap(find.byIcon(Ic.bell));
-    await see(find.text('Cancelled: $title'));
+    await down(find.text('Cancelled: $title'));
     await shot('14_news');
     await back();
     await signOut();

@@ -395,7 +395,7 @@ class _Journey extends StatelessWidget {
                 '${stageLabels[s.stage]}, ${inline(fmtWhen(s.event!.at))}',
                 s.event!.action == 'approved' ? 1 : 3
               )
-            : (stageLabels[s.stage]!, null, s.now ? 'Waiting for their decision' : 'Comes next', s.now ? 2 : 0),
+            : (stageLabels[s.stage]!, null, s.now ? 'Waiting for their decision' : null, s.now ? 2 : 0),
       if (cancelled != null) ('Cancelled', null, fmtWhen(cancelled.at), 3),
     ];
     final c = context.colors;
