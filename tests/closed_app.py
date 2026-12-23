@@ -17,13 +17,13 @@ def sh(*a):
 
 
 def shade():
-    """(kind, title, small text beside it, text) of every notification from the app"""
+    """(kind, title, small text beside it, text, bundle) of every notification from the app"""
     out = []
     for n in sh('dumpsys', 'notification', '--noredact').split('NotificationRecord(')[1:]:
         kind = re.search(r'tag=(\S+)', n)[1]
         if f'pkg={APP}' in n.split('\n')[0] and kind in ('countdown', 'news'):
             field = lambda k: (re.search(rf'android\.{k}=(?:String|SpannableString|CharSequence)? ?\((.*)\)', n) or [None, ''])[1]
-            out.append((kind, field('title'), field('subText'), field('text')))
+            out.append((kind, field('title'), field('subText'), field('text'), re.search(r'groupKey=(\S+)', n)[1]))
     return out
 
 
@@ -88,6 +88,8 @@ check('it counts down with the place and what to bring', c and c[2].endswith(', 
 change(place='Mini Hall 2')
 r = until(lambda r: (counting(r, 'Battery swap') or ' ' * 3)[2].endswith('Mini Hall 2'))
 check('a new venue reaches the countdown and is announced', (counting(r, 'Battery swap') or ' ' * 3)[2].endswith('Mini Hall 2') and told(r, 'Meeting changed: Battery swap'), r)
+c = counting(r, 'Battery swap')
+check('it is not folded into a bundle with the news', c and c[4] not in [x[4] for x in r if x[0] == 'news'], r)
 change(starts_at=soon(300), ends_at=soon(330))
 r = until(lambda r: not counting(r, 'Battery swap'))
 check('moved to later, the countdown goes away', not counting(r, 'Battery swap'), r)

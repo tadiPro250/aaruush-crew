@@ -125,6 +125,7 @@ object Crew {
         val hide = broadcast(c, HIDE, m.key)
         val b = builder(c, COUNTDOWN, m.title, text, "meeting", m.id)
             .setSubText(if (bring) whereAndWhen else m.team)
+            .setGroup(m.id) // on its own, or older Androids fold it into a bundle with the news and the bar is gone
             .setCategory(NotificationCompat.CATEGORY_EVENT)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setOngoing(true)
