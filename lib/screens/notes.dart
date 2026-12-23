@@ -93,16 +93,16 @@ class _NotesScreenState extends State<NotesScreen> {
                             const SizedBox(width: 14),
                             Expanded(
                               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                                Text(n.title, style: T.strong.copyWith(fontWeight: fresh.contains(n.id) ? FontWeight.w700 : FontWeight.w600)),
-                                if (n.body.isNotEmpty) Muted(n.body),
+                                Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                                  Expanded(child: Text(n.title, style: T.strong.copyWith(fontWeight: fresh.contains(n.id) ? FontWeight.w700 : FontWeight.w600))),
+                                  const SizedBox(width: 10),
+                                  Muted(fmtAgo(n.at), style: T.tiny.copyWith(height: 1.75)),
+                                  if (fresh.contains(n.id))
+                                    Container(width: 8, height: 8, margin: const EdgeInsets.only(left: 7, top: 7), decoration: const BoxDecoration(color: orange, shape: BoxShape.circle)),
+                                ]),
+                                if (n.body.isNotEmpty) Muted(n.body.replaceAll(RegExp(' (?=[AP]M)'), '\u00A0')), // "4:30 PM" stays in one piece
                               ]),
                             ),
-                            const SizedBox(width: 10),
-                            Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-                              Muted(fmtAgo(n.at), style: T.tiny.copyWith(height: 1.75)),
-                              if (fresh.contains(n.id))
-                                Container(width: 8, height: 8, margin: const EdgeInsets.only(top: 5), decoration: const BoxDecoration(color: orange, shape: BoxShape.circle)),
-                            ]),
                           ]),
                         ),
                       ),
