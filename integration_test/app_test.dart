@@ -47,8 +47,16 @@ void main() {
       await rest();
     }
 
+    /// Scrolls the page or sheet in front until [f] shows. Drags its empty margin, because a drag that starts on a text
+    /// box may take hold of the cursor instead.
     Future<void> down(Finder f) async {
-      await t.dragUntilVisible(f, find.byType(Scrollable).hitTestable().last, const Offset(0, -220), maxIteration: 30);
+      final page = find.byWidgetPredicate((w) => w is Scrollable && axisDirectionToAxis(w.axisDirection) == Axis.vertical).hitTestable().first;
+      for (var i = 0; i < 30 && f.evaluate().isEmpty; i++) {
+        await t.dragFrom(t.getRect(page).centerRight - const Offset(8, 0), const Offset(0, -160));
+        await rest(100);
+      }
+      await see(f, 1);
+      await t.ensureVisible(f);
       await rest(500);
     }
 
@@ -60,6 +68,7 @@ void main() {
     Finder button(String label) => find.widgetWithText(ActionButton, label);
     Finder box(String label) => find.descendant(of: find.widgetWithText(Labelled, label), matching: find.byType(TextField));
     Future<void> type(Finder f, String text) async {
+      if (f.evaluate().isEmpty) await down(f); // lists only build what is near the screen, and a keyboard leaves less of it
       await t.ensureVisible(f);
       await t.enterText(f, text);
       await rest(300);

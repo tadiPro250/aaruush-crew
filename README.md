@@ -81,9 +81,10 @@ flutter test test/shots.dart      # every screen, dark and light, as pictures in
 python3 tests/backend_test.py     # permissions and approval rules, through the real API
 flutter drive --driver=test_driver/integration_test.dart --target=integration_test/app_test.dart \
   -d <device> --dart-define-from-file=env/local.json   # drives the app; screenshots go to build/shots
+python3 tests/closed_app.py       # Android: countdowns and news with the app closed, and silence after signing out
 ```
 
-The last two need the local database running. Give the backend test a fresh one (`supabase db reset`); the last one needs the demo data. Run one device at a time: a simulator, an emulator and Docker together will max out a laptop.
+The last three need the local database running. Give the backend test a fresh one (`supabase db reset`); the other two need the demo data, and the last one a debug build signed in as `member@demo.local`. Run one device at a time: a simulator, an emulator and Docker together will max out a laptop.
 
 ## The look
 
