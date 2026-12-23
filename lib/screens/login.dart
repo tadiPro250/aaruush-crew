@@ -137,7 +137,7 @@ class _LoginScreenState extends State<LoginScreen> with SingleTickerProviderStat
                 ActionButton(button, submit),
                 const SizedBox(height: 10),
                 if (mode == _Mode.signIn)
-                  Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
+                  Wrap(alignment: WrapAlignment.spaceEvenly, children: [
                     TextButton(onPressed: () => go(_Mode.join), child: const Text('I have a join code')),
                     TextButton(onPressed: () => go(_Mode.reset), child: const Text('Forgot password')),
                   ])

@@ -131,7 +131,7 @@ class _TodayTabState extends State<TodayTab> with SingleTickerProviderStateMixin
                       const SizedBox(height: 6),
                       Text('No meetings coming up.', style: T.body.copyWith(color: soft)),
                     ] else ...[
-                      Text(greeting, style: T.body.copyWith(color: soft)),
+                      Text(greeting, maxLines: 1, overflow: TextOverflow.ellipsis, style: T.body.copyWith(color: soft)),
                       const SizedBox(height: 8),
                       Text(next.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: T.title),
                       const SizedBox(height: 4),
@@ -256,15 +256,18 @@ class WeekStrip extends StatelessWidget {
                         const SizedBox(height: 7),
                         SizedBox(
                           height: 5,
-                          child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                            for (final m in here.take(3))
-                              Container(
-                                  width: 9,
-                                  height: 5,
-                                  margin: const EdgeInsets.symmetric(horizontal: 1.2),
-                                  decoration: BoxDecoration(
-                                      borderRadius: BorderRadius.circular(3), gradient: LinearGradient(colors: [Grade.at(m.starts).low, Grade.at(m.starts).glow]))),
-                          ]),
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Row(children: [
+                              for (final m in here.take(3))
+                                Container(
+                                    width: 9,
+                                    height: 5,
+                                    margin: const EdgeInsets.symmetric(horizontal: 1.2),
+                                    decoration: BoxDecoration(
+                                        borderRadius: BorderRadius.circular(3), gradient: LinearGradient(colors: [Grade.at(m.starts).low, Grade.at(m.starts).glow]))),
+                            ]),
+                          ),
                         ),
                       ]),
                     ),

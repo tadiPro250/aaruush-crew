@@ -220,6 +220,7 @@ class SkyPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size s) {
+    if (s.isEmpty) return; // the first frame can come before the screen has a size
     final w = s.width, top = s.height - sag - below, box = Offset.zero & s;
     canvas.clipRect(box);
     canvas.drawRect(
@@ -250,7 +251,7 @@ class SkyPainter extends CustomPainter {
       return p;
     }
 
-    final edge = (markWidth * .62) / w, sun = at == null ? null : place(at!).clamp(edge, 1 - edge);
+    final edge = math.min(.5, markWidth * .62 / w), sun = at == null ? null : place(at!).clamp(edge, 1 - edge);
     if (sun != null) {
       final c = rim(sun);
       void glow(double rx, double ry, List<Color> colors, List<double> stops) => canvas
@@ -299,7 +300,7 @@ class SkyPainter extends CustomPainter {
         final o = rim(place(t));
         if (t > 0 && t < 1) canvas.drawLine(o.translate(0, 4), o.translate(0, 8), stroke(1.5)..color = labelColor.withValues(alpha: .5 * fade));
         final p = TextPainter(text: TextSpan(text: words, style: T.tiny.copyWith(fontFamily: 'Montserrat', color: labelColor.withValues(alpha: fade))), textDirection: TextDirection.ltr)..layout();
-        p.paint(canvas, Offset((o.dx - p.width / 2).clamp(20, w - p.width - 20), math.min(o.dy + 12, s.height - p.height)));
+        p.paint(canvas, Offset((o.dx - p.width / 2).clamp(20, math.max(20, w - p.width - 20)), math.min(o.dy + 12, s.height - p.height)));
         p.dispose();
       }
     }
@@ -347,7 +348,7 @@ class SkyHeader extends SliverPersistentHeaderDelegate {
         maxLines: lines,
         textScaler: MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.2),
         textDirection: TextDirection.ltr)
-      ..layout(maxWidth: width);
+      ..layout(maxWidth: math.max(0, width)); // see paint above
     final h = p.height;
     p.dispose();
     return h;
@@ -377,7 +378,8 @@ class SkyHeader extends SliverPersistentHeaderDelegate {
             right: 0,
             bottom: painter.sag + painter.below,
             top: safe + 54 - shrink * .6,
-            child: IgnorePointer(ignoring: big < .5, child: Opacity(opacity: big, child: full)),
+            // Folding up takes room away faster than the words fade, so let them rise past the top of theirs.
+            child: IgnorePointer(ignoring: big < .5, child: Opacity(opacity: big, child: OverflowBox(alignment: Alignment.bottomLeft, maxHeight: double.infinity, child: full))),
           ),
           Positioned(
               left: leading == null ? 20 : 68,
@@ -391,8 +393,12 @@ class SkyHeader extends SliverPersistentHeaderDelegate {
               top: safe,
               height: 56,
               child: Row(children: [
-                if (leading != null) Padding(padding: const EdgeInsets.only(left: 6), child: leading!(big)),
-                const Spacer(),
+                Expanded(
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: leading == null ? null : FittedBox(fit: BoxFit.scaleDown, child: Padding(padding: const EdgeInsets.only(left: 6), child: leading!(big))),
+                  ),
+                ),
                 if (trailing != null) Padding(padding: const EdgeInsets.only(right: 10), child: trailing),
               ])),
         ]),

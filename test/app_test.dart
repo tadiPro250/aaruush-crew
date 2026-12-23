@@ -9,6 +9,7 @@ import 'package:aaruush_crew/screens/notes.dart';
 import 'package:aaruush_crew/screens/passes.dart';
 import 'package:aaruush_crew/screens/people.dart';
 import 'package:aaruush_crew/screens/shell.dart';
+import 'package:aaruush_crew/screens/tasks.dart';
 import 'package:aaruush_crew/screens/teams.dart';
 import 'package:aaruush_crew/session.dart';
 import 'package:aaruush_crew/timebar.dart';
@@ -340,6 +341,58 @@ void main() {
   });
 
   // ───────── looks ─────────
+  // A cold start can draw its first frame before the phone has told the app how big the screen is.
+  for (final (name, home, seen) in [('Today', const Shell(), 'Track build review'), ('the sign-in page', const LoginScreen(), 'I have a join code')]) {
+    testWidgets('$name opens even before the screen size is known', (t) async {
+      SharedPreferences.setMockInitialValues({});
+      t.view
+        ..devicePixelRatio = 2
+        ..physicalSize = Size.zero;
+      Get.put<Session>(DemoSession());
+      addTearDown(() {
+        t.view.reset();
+        return Get.delete<Session>(force: true);
+      });
+      await t.pumpWidget(CrewApp(home: home));
+      await t.pump(const Duration(milliseconds: 100));
+      t.view.physicalSize = const Size(220, 480) * 2; // the smallest split screen Android allows
+      await settle(t);
+      t.view.physicalSize = const Size(384, 832) * 2;
+      await settle(t);
+      expect(find.text(seen), findsWidgets);
+      await t.pumpWidget(const SizedBox());
+    });
+  }
+
+  // Samsung's pop-up windows go down to about this size.
+  for (final (name, page) in <(String, Widget Function()?)>[
+    ('Today', null),
+    ('Teams', null),
+    ('Passes', null),
+    ('You', null),
+    ('the sign-in page', LoginScreen.new),
+    ('notifications', NotesScreen.new),
+    ('all meetings', MeetingsScreen.new),
+    ('a meeting', () => MeetingScreen(s.meetings.first.id)),
+    ('a new meeting', MeetingForm.new),
+    ('an overnight pass form', () => const ApplyScreen(kind: 'overnight')),
+    ('an OD form', () => const ApplyScreen(kind: 'od')),
+    ('approvals', ApprovalsScreen.new),
+    ('a pass', () => PassScreen(s.passes.first.id)),
+    ('a team', () => TeamScreen(s.teams.first.id)),
+    ('a new task', TaskForm.new),
+    ('adding a person', () => AddPersonScreen(team: s.teams.first)),
+  ]) {
+    check('$name fits a tiny window', (t) async {
+      t.view.physicalSize = const Size(220, 480) * 2;
+      await settle(t);
+      page == null ? await t.tap(find.text(name).last) : open(page());
+      await settle(t);
+      await t.drag(find.byType(Scrollable).hitTestable().first, const Offset(0, -500), warnIfMissed: false);
+      await settle(t);
+    });
+  }
+
   check('the clock and battery stay readable on every tab in light mode', who: () => DemoSession()..look.value = ThemeMode.light, (t) async {
     Brightness? icons() => SystemChrome.latestStyle?.statusBarIconBrightness;
     expect(icons(), Brightness.light, reason: 'over the sky');
