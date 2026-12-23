@@ -51,14 +51,14 @@ class ProfileTab extends StatelessWidget {
             Line('Enter a join code', icon: Ic.keyRound, onTap: _code),
             if (session.isAdmin) Line('Approvers', icon: Ic.shieldCheck, detail: 'Who signs off passes and OD', onTap: () => open(const ApproversScreen())),
           ]),
-          const Heading('Meeting countdown'),
+          const Heading('Meeting reminders'),
           Segments<int>(options: Session.leads, value: session.lead.value, onChanged: session.setLead),
           Padding(
             padding: const EdgeInsets.fromLTRB(4, 10, 4, 0),
             child: session.access.value == 'granted'
                 ? Muted(session.lead.value == 0
                     ? 'Your phone stays quiet before meetings.'
-                    : 'Your phone starts counting down ${fmtSpan(Duration(minutes: session.lead.value)).replaceFirst(' h', ' hour')} before each meeting, with what to bring.')
+                    : 'Your phone ${Phone.countsDown ? 'starts counting down' : 'reminds you'} ${fmtSpan(Duration(minutes: session.lead.value)).replaceFirst(' h', ' hour')} before each meeting, with what to bring.')
                 : Row(children: [
                     const Expanded(child: Muted('Notifications are off for this app, so nothing will show.')),
                     TextButton(onPressed: session.turnOnNotifications, child: Text(session.access.value == 'denied' ? 'Open settings' : 'Turn on')),

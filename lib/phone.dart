@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
 import 'config.dart';
@@ -19,6 +20,9 @@ abstract final class Phone {
       return null; // the phone said no; nothing in the app depends on it
     }
   }
+
+  /// Android keeps a live countdown in its notifications. An iPhone gives a reminder instead. See README.
+  static bool get countsDown => defaultTargetPlatform != TargetPlatform.iOS;
 
   static Future<String?> version() => _call('version');
   static Future<void> share(String text) => _call('share', text);

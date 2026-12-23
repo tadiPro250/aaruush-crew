@@ -68,8 +68,8 @@ class _NotesScreenState extends State<NotesScreen> {
                 Padding(
                   padding: const EdgeInsets.only(top: 6),
                   child: Obx(() => Labelled(
-                      'Count down on my phone',
-                      hint: 'How long before a meeting the reminder appears.',
+                      'Remind me on my phone',
+                      hint: 'How long before a meeting it starts to show.',
                       Segments<int>(options: Session.leads, value: session.lead.value, onChanged: session.setLead))),
                 ),
               ],

@@ -7,6 +7,7 @@ import 'package:intl/intl.dart';
 import '../brand.dart';
 import '../icons.dart';
 import '../models.dart';
+import '../phone.dart';
 import '../session.dart';
 import '../theme.dart';
 import '../timebar.dart';
@@ -292,10 +293,10 @@ class AskForNotifications extends StatelessWidget {
           Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Icon(Ic.bellRing, size: 20, color: context.tones.accentText),
             const SizedBox(width: 14),
-            const Expanded(
+            Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text('Get a countdown before meetings', style: T.strong),
-                Muted('Your phone shows how long is left and what to bring, even with the app closed.'),
+                Text('Get a ${Phone.countsDown ? 'countdown' : 'reminder'} before meetings', style: T.strong),
+                const Muted('Your phone shows when it starts and what to bring, even with the app closed.'),
               ]),
             ),
             const SizedBox(width: 10),
