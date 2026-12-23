@@ -1,6 +1,14 @@
 # Aaruush Crew
 
-An app for the people who run Aaruush: volunteers, members, heads, project coordinators and organisers. One Flutter codebase for Android and iPhone, with Supabase behind it.
+An app for the people who run Aaruush: volunteers, members, heads, project coordinators and organisers.
+
+**[Download it for Android](https://tadipro250.github.io/aaruush-crew/)**. One file for every phone with Android 7 or later, and the page shows how to install it. You need a join code from your team to sign in. There is no iPhone version to download yet.
+
+<p>
+  <img src="docs/today.webp" width="250" alt="Today: a countdown to the next meeting, what to bring and the week ahead">
+  <img src="docs/meeting.webp" width="250" alt="A meeting: time and place, things to bring and the agenda">
+  <img src="docs/pass.webp" width="250" alt="An overnight pass, with each approval so far">
+</p>
 
 - **Today**: one page for the person holding the phone. What is next and how long until it starts, what to bring, their week, tasks and passes
 - **Meetings**: online or offline, with an agenda, what to bring, a joining link or venue, and who is going
@@ -10,7 +18,7 @@ An app for the people who run Aaruush: volunteers, members, heads, project coord
 - **Late permits, overnight passes and OD**: apply in the app and follow the approval step by step
 - **Teams**: domains, committees, Team Envision and its divisions, and a crew for any event
 
-The public [Aaruush Connect](https://aaruush.org) app is for fest participants. This one is only for the team.
+The public [Aaruush Connect](https://aaruush.org) app is for fest participants. This one is only for the team. It is one Flutter codebase for Android and iPhone, with Supabase behind it.
 
 ## Who can do what
 
@@ -107,7 +115,9 @@ It runs on the Supabase project `aaruush-crew` (Mumbai, free plan).
 
 ### Release builds
 
-- **Android**: `flutter build apk --release --target-platform android-arm64 --dart-define-from-file=env/prod.json`. The signing key is in `~/.aaruush-crew-release`, with a copy of its passwords in `android/key.properties`. **Back that folder up**: without it, nobody can update the app they already have. Raise `version` in `pubspec.yaml` for each release.
+- **Android**: raise `version` in `pubspec.yaml`, commit and push, then run `tool/release.sh "What changed"`. It builds one file for 64-bit and older 32-bit phones, looks inside it for anything private, and publishes it. The [download page](https://tadipro250.github.io/aaruush-crew/) (`docs/index.html`) always gives the newest one.
+- **The signing key** is in `~/.aaruush-crew-release`, with a copy of its passwords in `android/key.properties`. **Back that folder up**: without it, nobody can update the app they already have.
+- **From 2027, Android will ask for a registered developer** before it installs an app the usual way, also from outside the Play Store. [Registering](https://developer.android.com/developer-verification) is free for up to 50 phones, or $25 once for any number.
 - **iPhone**: needs a paid Apple Developer account. Set the team in Xcode, then `flutter build ipa --dart-define-from-file=env/prod.json` and share it through TestFlight.
 
 ## Not built yet
@@ -115,3 +125,7 @@ It runs on the Supabase project `aaruush-crew` (Mumbai, free plan).
 - Instant push notifications with the app closed. They need Firebase, and the Apple account for iPhone. Until then news arrives with the next background check.
 - A link to the LP App. An approval here does not reach the warden, so it isn't a valid hostel pass until that is connected.
 - Attendance, and deleting your account in the app, which the App Store requires.
+
+## Credits
+
+The Aaruush name and logo belong to Aaruush, SRM Institute of Science and Technology. Montserrat and the Lucide icons come with their licences in `assets/fonts/LICENSES.txt`.

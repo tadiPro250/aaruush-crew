@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Get Aaruush Crew</title>
+<meta name="description" content="Meetings, tasks, team chat, hostel passes and OD, for the people who run Aaruush. Download it for Android.">
+<meta name="theme-color" content="#07040A">
+<meta property="og:title" content="Get Aaruush Crew">
+<meta property="og:description" content="Meetings, tasks, team chat, hostel passes and OD, for the people who run Aaruush.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://tadipro250.github.io/aaruush-crew/">
+<meta property="og:image" content="https://tadipro250.github.io/aaruush-crew/share.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<link rel="icon" href="icon.png">
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="preload" href="montserrat.woff2" as="font" type="font/woff2" crossorigin>
+<style>
+@font-face { font-family: Montserrat; src: url(montserrat.woff2) format("woff2"); font-weight: 100 900; font-display: swap }
+:root {
+  --night: #0B0706; --cream: #FFF4E8; --soft: #B9A89D; --orange: #F26722; --sun: #FFE400;
+  --link: #FF9156; --card: #1A1311; --line: #2E2420; --sag: 26px; --side: 22px; --near: 42%; --far: 95%;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; margin: 0 }
+img { height: auto }
+html { scroll-behavior: smooth; -webkit-text-size-adjust: 100% }
+body { background: var(--night); color: var(--cream); font: 500 16px/1.5 Montserrat, system-ui, sans-serif; -webkit-tap-highlight-color: transparent }
+a { color: var(--link) }
+:focus-visible { outline: 3px solid var(--sun); outline-offset: 3px; border-radius: 6px }
+[hidden] { display: none !important }
+
+/* The app's own sky. The sun waits behind the horizon and comes up when the download starts. */
+.sky { position: relative; height: clamp(216px, 36vh, 400px); overflow: hidden; background: linear-gradient(#07040A, #2B0D0C 60%, #A43A0C) }
+.sky > * { position: absolute; left: 0; bottom: 0; width: 100% }
+.stars, .day { height: 100% }
+.stars { fill: var(--cream); transition: opacity 1.6s }
+.day { background: linear-gradient(#3B1108, #8E2D0C 60%, #E5611A); opacity: 0; transition: opacity 1.8s }
+.glow { height: 100%; background: radial-gradient(var(--near) 40% at 50% calc(100% - var(--sag)), rgb(255 180 31 / .8), rgb(255 140 31 / .24) 46%, transparent), radial-gradient(var(--far) 82% at 50% calc(100% - var(--sag)), rgb(206 72 12 / .8), transparent); opacity: .85; transition: opacity 1.8s }
+.sky .sun { width: 150px; left: 50%; bottom: calc(var(--sag) - 1px); transform: translate(-50%, 36%); transition: transform 1.8s cubic-bezier(.2, .7, .2, 1) }
+.ground { height: var(--sag); display: block }
+.sky .name { top: 21%; bottom: auto; text-align: center; font-weight: 600 }
+.name img { display: block; width: 208px; margin: 0 auto 8px }
+.up .day, .up .glow { opacity: 1 }
+.up .stars { opacity: 0 }
+.up .sun { transform: translate(-50%, 0) }
+
+main, footer { max-width: 1080px; margin: auto; padding: 0 var(--side) }
+h1 { font-size: clamp(27px, 7.4vw, 42px); line-height: 1.14; font-weight: 700; letter-spacing: -.015em; text-wrap: balance; padding-top: 6px }
+h2 { font-size: 21px; line-height: 1.25; font-weight: 700; margin: 44px 0 14px }
+p, dd { text-wrap: pretty }
+.lede { color: var(--soft); font-size: 17px; margin: 8px 0 20px; max-width: 31em }
+.button { display: flex; align-items: center; justify-content: center; height: 58px; max-width: 420px; border-radius: 29px; background: var(--orange); color: #140A06; font-weight: 700; font-size: 17px; text-decoration: none; transition: transform .12s }
+.button:focus-visible { border-radius: 29px }
+.button:active { transform: scale(.98) }
+@media (hover: hover) { .button:hover { background: #FF7A33 } }
+.note { color: var(--soft); font-size: 14.5px; margin-top: 12px; max-width: 420px }
+.box { background: var(--card); border-radius: 22px; padding: 18px 20px; max-width: 460px }
+.box b { display: block; margin-bottom: 2px }
+.box p { color: var(--soft) }
+
+.steps { list-style: none; padding: 0; counter-reset: step; background: var(--card); border-radius: 22px }
+.steps li { counter-increment: step; position: relative; padding: 17px 20px 17px 52px; color: var(--soft); font-size: 15px }
+.steps li + li { border-top: 1px solid var(--line) }
+.steps li::before { content: counter(step); position: absolute; left: 21px; color: var(--link); font-size: 16px; font-weight: 700 }
+.steps b { display: block; color: var(--cream); font-size: 16px; font-weight: 700 }
+.steps i, details i { font-style: normal; color: var(--cream); font-weight: 600 }
+
+.shots { display: flex; gap: 14px; overflow-x: auto; scroll-snap-type: x proximity; margin: 44px calc(-1 * var(--side)) 0; padding: 0 var(--side) 6px; scrollbar-width: none }
+.shots figure { flex: 0 0 min(60vw, 236px); scroll-snap-align: center }
+.shots img { display: block; width: 100%; border-radius: 24px; border: 1px solid var(--line) }
+figcaption { color: var(--soft); font-size: 14px; line-height: 1.4; margin-top: 10px }
+
+details { border-top: 1px solid var(--line) }
+details:last-of-type { border-bottom: 1px solid var(--line) }
+summary { cursor: pointer; padding: 15px 0; font-weight: 600; list-style: none; display: flex; justify-content: space-between; gap: 16px }
+summary::-webkit-details-marker { display: none }
+summary::after { content: ""; flex: none; width: 9px; height: 9px; margin: 6px 4px 0; border: solid var(--soft); border-width: 0 2px 2px 0; transform: rotate(45deg); transition: transform .2s }
+[open] > summary::after { transform: translateY(5px) rotate(225deg) }
+details p { color: var(--soft); padding: 0 0 17px; max-width: 38em }
+
+footer { color: var(--soft); font-size: 14.5px; padding-top: 34px; padding-bottom: calc(40px + env(safe-area-inset-bottom)) }
+footer p + p { margin-top: 6px }
+.computer { display: none }
+
+@media (min-width: 900px) {
+  :root { --sag: 58px; --side: 40px; --near: 290px; --far: 680px }
+  .sky .sun { width: 200px }
+  .name img { width: 270px }
+  main { display: grid; grid-template-columns: 420px 1fr; column-gap: 72px }
+  .get { padding-top: 14px }
+  .computer { display: flex; align-items: center; gap: 24px; justify-self: end; align-self: center; max-width: 380px; margin-top: 14px }
+  .computer img { width: 148px; border-radius: 14px; flex: none }
+  .shots { margin: 44px 0 0; padding: 0; overflow: visible; align-self: start }
+  .shots figure { flex: 1 1 0 }
+  .help { grid-column: 1 / -1; max-width: 720px }
+}
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; scroll-behavior: auto !important } }
+</style>
+</head>
+<body>
+<header class="sky">
+  <svg class="stars" aria-hidden="true"><circle cx="74.7%" cy="7.5%" r="0.7" opacity="0.53"/><circle cx="5.7%" cy="49.1%" r="1.1" opacity="0.22"/><circle cx="68.3%" cy="26.7%" r="1.0" opacity="0.72"/><circle cx="98.7%" cy="20.0%" r="1.2" opacity="0.63"/><circle cx="97.2%" cy="0.5%" r="1.3" opacity="0.32"/><circle cx="12.9%" cy="34.0%" r="1.2" opacity="0.73"/><circle cx="36.4%" cy="53.7%" r="0.5" opacity="0.73"/><circle cx="29.3%" cy="29.8%" r="0.6" opacity="0.22"/><circle cx="0.8%" cy="34.3%" r="0.9" opacity="0.65"/><circle cx="85.1%" cy="21.0%" r="1.2" opacity="0.31"/><circle cx="88.1%" cy="10.1%" r="1.3" opacity="0.41"/><circle cx="42.8%" cy="27.9%" r="0.5" opacity="0.24"/><circle cx="54.5%" cy="43.7%" r="0.5" opacity="0.42"/><circle cx="37.0%" cy="49.5%" r="1.3" opacity="0.25"/><circle cx="54.4%" cy="3.0%" r="1.1" opacity="0.72"/><circle cx="70.6%" cy="32.8%" r="0.5" opacity="0.25"/><circle cx="24.0%" cy="2.1%" r="0.6" opacity="0.73"/><circle cx="34.8%" cy="61.0%" r="1.1" opacity="0.63"/><circle cx="91.3%" cy="42.3%" r="0.8" opacity="0.46"/><circle cx="39.0%" cy="0.6%" r="0.5" opacity="0.51"/><circle cx="52.3%" cy="67.3%" r="1.0" opacity="0.65"/><circle cx="47.7%" cy="32.8%" r="1.2" opacity="0.22"/><circle cx="1.9%" cy="21.4%" r="0.7" opacity="0.44"/><circle cx="6.4%" cy="5.8%" r="0.6" opacity="0.53"/><circle cx="3.3%" cy="0.3%" r="1.0" opacity="0.43"/><circle cx="2.3%" cy="64.2%" r="0.9" opacity="0.72"/><circle cx="64.9%" cy="30.1%" r="0.8" opacity="0.26"/><circle cx="96.6%" cy="22.2%" r="0.7" opacity="0.28"/><circle cx="59.6%" cy="68.4%" r="0.8" opacity="0.64"/><circle cx="70.0%" cy="27.7%" r="1.0" opacity="0.60"/><circle cx="92.8%" cy="0.9%" r="0.6" opacity="0.33"/><circle cx="6.7%" cy="11.8%" r="0.8" opacity="0.32"/><circle cx="49.9%" cy="0.1%" r="1.2" opacity="0.59"/><circle cx="10.4%" cy="8.0%" r="1.1" opacity="0.28"/><circle cx="73.4%" cy="0.7%" r="1.0" opacity="0.57"/><circle cx="54.1%" cy="50.7%" r="1.3" opacity="0.74"/><circle cx="5.3%" cy="25.4%" r="0.6" opacity="0.61"/><circle cx="20.6%" cy="5.8%" r="0.5" opacity="0.21"/><circle cx="26.1%" cy="7.1%" r="0.9" opacity="0.65"/><circle cx="72.1%" cy="14.5%" r="0.7" opacity="0.63"/><circle cx="27.5%" cy="38.1%" r="1.3" opacity="0.52"/><circle cx="47.3%" cy="1.0%" r="0.7" opacity="0.72"/><circle cx="5.7%" cy="1.2%" r="1.0" opacity="0.37"/><circle cx="59.9%" cy="9.1%" r="0.7" opacity="0.34"/></svg>
+  <div class="day"></div>
+  <div class="glow"></div>
+  <img class="sun" src="sun.svg" alt="" width="200" height="112">
+  <svg class="ground" viewBox="0 0 100 26" preserveAspectRatio="none" aria-hidden="true">
+    <linearGradient id="lit"><stop offset="0" stop-color="#FFB41F" stop-opacity=".25"/><stop offset=".35" stop-color="#FFB41F"/><stop offset=".5" stop-color="#FFCE6D"/><stop offset=".68" stop-color="#FFB41F" stop-opacity=".2"/><stop offset="1" stop-color="#FFB41F" stop-opacity=".2"/></linearGradient>
+    <path fill="#0B0706" d="M0 26Q50-26 100 26z"/>
+    <path fill="none" stroke="url(#lit)" stroke-width="2.4" vector-effect="non-scaling-stroke" d="M0 26Q50-26 100 26"/>
+  </svg>
+  <p class="name"><img src="aaruush.svg" alt="Aaruush" width="208" height="24">Crew</p>
+</header>
+
+<main>
+  <section class="get">
+    <h1>Get the Aaruush Crew app</h1>
+    <p class="lede">Meetings, tasks, team chat, hostel passes and OD, for the people who run Aaruush.</p>
+    <div id="android">
+      <a class="button" id="download" href="https://github.com/tadiPro250/aaruush-crew/releases/latest/download/aaruush-crew.apk">Download for Android</a>
+      <p class="note" id="note" aria-live="polite">37 MB, for Android 7 and later. You need a join code from your team to sign in.</p>
+    </div>
+    <div id="iphone" class="box" hidden>
+      <b>Not on iPhone yet</b>
+      <p>An iPhone can't install apps from a web page, so this one has to reach the App Store first. For now, use an Android phone.</p>
+    </div>
+  </section>
+  <aside class="computer">
+    <img src="qr.svg" alt="QR code for this page" width="148" height="148">
+    <p>On a computer? Point your phone's camera at this to open the page there.</p>
+  </aside>
+
+  <section id="install">
+    <h2>Install it</h2>
+    <ol class="steps" role="list">
+      <li><b>Keep the file</b>Your browser may warn you, as it does for any app from outside the Play Store. Download it anyway.</li>
+      <li><b>Open it</b>Tap <i>Open</i> when the download ends, or find aaruush-crew.apk in Downloads.</li>
+      <li><b>Allow your browser</b>Android asks this once. Tap <i>Settings</i>, turn the switch on and go back.</li>
+      <li><b>Tap Install</b>If Play Protect offers to scan the app, let it.</li>
+      <li><b>Join your team</b>Open the app, tap <i>I have a join code</i> and enter the code you were sent.</li>
+    </ol>
+  </section>
+  <div class="shots" tabindex="0" role="group" aria-label="Pictures of the app">
+    <figure><img src="today.webp" alt="The Today page: a countdown to the next meeting, what to bring and the week ahead" width="540" height="1170" loading="lazy"><figcaption>What's next, and how long until it starts</figcaption></figure>
+    <figure><img src="meeting.webp" alt="A meeting: time and place, things to bring and the agenda" width="540" height="1170" loading="lazy"><figcaption>What to bring and the agenda</figcaption></figure>
+    <figure><img src="pass.webp" alt="An overnight pass, with each approval so far" width="540" height="1170" loading="lazy"><figcaption>Who has approved your pass so far</figcaption></figure>
+  </div>
+
+  <section class="help">
+    <h2>If you get stuck</h2>
+    <details><summary>My Samsung blocked it</summary><p>That is Auto Blocker. In Settings, open <i>Security and privacy</i>, then <i>Auto Blocker</i>, and turn it off. Install the app, then turn it back on.</p></details>
+    <details><summary>I don't have a join code</summary><p>Ask your head or coordinator to add you in the app. It gives them a code to send you.</p></details>
+    <details><summary>How do I update the app?</summary><p>Download it here again and install it over the old one. You stay signed in.</p></details>
+  </section>
+</main>
+
+<footer>
+  <p>Coming to the fest instead? See <a href="https://aaruush.org">aaruush.org</a>.</p>
+  <p><a href="https://github.com/tadiPro250/aaruush-crew">Source code on GitHub</a></p>
+</footer>
+
+<script>
+const $ = (id) => document.getElementById(id);
+if (/iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)) {
+  $('android').hidden = $('install').hidden = true;
+  $('iphone').hidden = false;
+}
+$('download').addEventListener('click', () => {
+  document.body.classList.add('up');
+  $('note').textContent = 'Downloading. When it ends, follow these steps.';
+  setTimeout(() => $('install').scrollIntoView(), 1500);
+});
+</script>
+</body>
+</html>
