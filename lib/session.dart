@@ -121,6 +121,13 @@ class Session extends GetxService {
         .subscribe();
   }
 
+  /// Back on screen. Live updates stop while the phone sleeps, so catch up, and register this phone again
+  /// in case the server has forgotten it: without that its reminders would stay silent.
+  Future<void> resume() {
+    _registered = false;
+    return refreshAll();
+  }
+
   void _later(Future<void> Function() f) {
     // A pending full refresh already covers teams, so never let a chat message replace it.
     if (f == refreshTeams && (_soon?.isActive ?? false)) return;
@@ -219,7 +226,6 @@ class Session extends GetxService {
       final r = Random.secure();
       token ??= [for (var i = 0; i < 32; i++) r.nextInt(256).toRadixString(16).padLeft(2, '0')].join();
       try {
-        // Once per start, in case the server has forgotten this phone, for example after a new password.
         await _db.rpc('register_device', params: {'p_token': token});
         await prefs.setString('device', token);
         _registered = true;

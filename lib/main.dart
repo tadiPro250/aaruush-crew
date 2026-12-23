@@ -89,8 +89,7 @@ class _GateState extends State<Gate> with WidgetsBindingObserver {
   @override
   void didChangeAppLifecycleState(AppLifecycleState s) {
     if (s != AppLifecycleState.resumed || user == null) return;
-    // Live updates stop while the phone sleeps, so catch up on return.
-    session.refreshAll().catchError((_) {});
+    session.resume().catchError((_) {});
     session.checkAccess();
   }
 
