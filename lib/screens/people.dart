@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../config.dart';
 import '../icons.dart';
 import '../models.dart';
 import '../session.dart';
@@ -8,7 +9,7 @@ import '../ui.dart';
 
 /// What to send someone along with their code.
 String inviteText(String email) =>
-    'Your Aaruush Crew join code is {code}\n\nInstall the Aaruush Crew app, tap "I have a join code", and use $email. The code works once and lasts 14 days.';
+    'Your Aaruush Crew join code is {code}\n\nGet the app: $downloadPage\n\nThen tap "I have a join code" and use $email. The code works once and lasts 14 days.';
 
 class PeopleView extends StatefulWidget {
   const PeopleView(this.team, {super.key});

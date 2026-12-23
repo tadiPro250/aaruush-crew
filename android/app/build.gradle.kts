@@ -52,6 +52,12 @@ android {
     }
 }
 
+// Plugins bring files for Intel devices, but the release has no engine for those. Leaving them out lets such a device
+// run the ARM version instead of installing an app that can't start.
+androidComponents {
+    onVariants(selector().withBuildType("release")) { it.packaging.jniLibs.excludes.add("lib/x86_64/**") }
+}
+
 kotlin {
     compilerOptions {
         jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17

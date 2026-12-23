@@ -1,6 +1,7 @@
 // What people do every day, on made-up data. Run with: flutter test
 import 'dart:convert';
 
+import 'package:aaruush_crew/config.dart';
 import 'package:aaruush_crew/main.dart';
 import 'package:aaruush_crew/models.dart';
 import 'package:aaruush_crew/screens/login.dart';
@@ -97,7 +98,7 @@ void main() {
 
     await tap(t, find.text('Share as a message'));
     final sent = phone.lastWhere((c) => c.method == 'share').arguments as String;
-    expect(sent, allOf(contains('K7QM-W2XA'), contains('nikhil@example.com'), contains('I have a join code'), isNot(contains('{'))));
+    expect(sent, allOf(contains('K7QM-W2XA'), contains(downloadPage), contains('nikhil@example.com'), contains('I have a join code'), isNot(contains('{'))));
   });
 
   check('someone with a login needs no code', page: AddPersonScreen(team: Team(DemoSession.teamRow('env', 'Team Envision', 'team'))), (t) async {
